@@ -96,12 +96,13 @@
 }
 
 /*
- * Tablet: las cinco cifras en una fila de tarjetas bajo el mapa de calor
- * (icono, valor y etiqueta apilados).
+ * Tablet: las cifras en filas de cuatro tarjetas bajo el mapa de calor
+ * (icono, valor y etiqueta apilados). Con 5-7 cifras (según haya sesión) las filas
+ * quedan equilibradas.
  */
 @media (min-width: 768px) and (max-width: 1099px) {
   .home__stats-list {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 1rem;
   }
 
