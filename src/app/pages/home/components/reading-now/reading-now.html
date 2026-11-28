@@ -1,14 +1,59 @@
 <div class="home__section-header">
   <h2>Leyendo</h2>
-  <a class="home__section-link" routerLink="/{{ ROUTES.YEARLY_READINGS }}">Ver lecturas anuales</a>
+  <!--
+    Controles del carrusel: solo con más de una lectura. Van en la cabecera (que existe siempre)
+    y sin añadirle alto, para que la sección ocupe lo mismo con una lectura que con varias.
+  -->
+  <div class="reading-now__header-end" [class.reading-now__header-end--nav]="hasSeveral()">
+    @if (hasSeveral()) {
+      <div class="reading-now__nav" role="group" aria-label="Cambiar de lectura">
+        <button
+          type="button"
+          class="reading-now__nav-btn"
+          aria-label="Lectura anterior"
+          [disabled]="activeIndex() === 0"
+          (click)="goTo(activeIndex() - 1)"
+        >
+          <mat-icon>chevron_left</mat-icon>
+        </button>
+        <span class="reading-now__nav-count" aria-live="polite">
+          {{ activeIndex() + 1 }} / {{ readingNowView().length }}
+        </span>
+        <button
+          type="button"
+          class="reading-now__nav-btn"
+          aria-label="Lectura siguiente"
+          [disabled]="activeIndex() === readingNowView().length - 1"
+          (click)="goTo(activeIndex() + 1)"
+        >
+          <mat-icon>chevron_right</mat-icon>
+        </button>
+      </div>
+    }
+    <a class="home__section-link" routerLink="/{{ ROUTES.YEARLY_READINGS }}"
+      >Ver lecturas anuales</a
+    >
+  </div>
 </div>
 
 @if (readingNowView().length === 0) {
   <p class="home__empty">No estás leyendo nada ahora mismo.</p>
 } @else {
-  <div class="home__reading-list">
-    @for (item of readingNowView(); track item.reading.id) {
-      <article class="reading-hero">
+  <div
+    #track
+    class="reading-now__track"
+    role="region"
+    aria-roledescription="carrusel"
+    aria-label="Lecturas en curso"
+    (scroll)="onTrackScroll()"
+  >
+    @for (item of readingNowView(); track item.reading.id; let i = $index) {
+      <article
+        class="reading-hero reading-now__slide"
+        role="group"
+        aria-roledescription="diapositiva"
+        [attr.aria-label]="i + 1 + ' de ' + readingNowView().length"
+      >
         @if (item.reading.coverUrl) {
           <img
             class="reading-hero__backdrop"
