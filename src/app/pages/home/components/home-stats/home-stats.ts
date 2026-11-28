@@ -12,6 +12,7 @@ import { NgTemplateOutlet, formatDate, formatNumber } from '@angular/common';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { YearlyReading } from '@shared/models';
+import { AuthService } from '../../../../services/auth.service';
 import { ReadingProgressService } from '../../../../services/reading-progress.service';
 import { HeatmapSummary } from '../../models/heatmap-summary.model';
 import { HOME_ITEM_TYPE, HomeItem } from '../../models/home-item.model';
@@ -32,6 +33,10 @@ interface YearActivity {
   pagesYear: number;
   /** Días seguidos leyendo hasta hoy (o hasta ayer, si hoy aún no se ha registrado nada). */
   streak: number;
+  /** Hoy (yyyy-MM-dd). */
+  today: string;
+  /** Páginas leídas por día (yyyy-MM-dd) en el último año. */
+  pagesByDay: Record<string, number>;
 }
 
 /** Días consecutivos con páginas leídas hasta hoy; si hoy todavía no hay registro, la racha sigue viva desde ayer. */
@@ -48,6 +53,23 @@ function currentStreak(pagesByDay: Record<string, number>, today: Date): number 
   return streak;
 }
 
+/**
+ * Día con más páginas leídas. Si hay empate, el primero (el más antiguo). `excludeDate` permite
+ * ignorar un día concreto (hoy, para los invitados, que no ven las páginas de hoy).
+ */
+function bestDay(
+  pagesByDay: Record<string, number>,
+  excludeDate: string | null,
+): { date: string; pages: number } | null {
+  let best: { date: string; pages: number } | null = null;
+  for (const date of Object.keys(pagesByDay).sort()) {
+    if (date === excludeDate) continue;
+    const pages = pagesByDay[date];
+    if (pages > 0 && (!best || pages > best.pages)) best = { date, pages };
+  }
+  return best;
+}
+
 @Component({
   selector: 'app-home-stats',
   imports: [NgTemplateOutlet, MatIconModule, MatTooltipModule],
@@ -59,6 +81,7 @@ function currentStreak(pagesByDay: Record<string, number>, today: Date): number 
 })
 export class HomeStats {
   private readonly _readingProgressSrv = inject(ReadingProgressService);
+  private readonly _authService = inject(AuthService);
   private readonly _locale = inject(LOCALE_ID);
 
   /** true por debajo de 768px (lo decide Home). */
@@ -98,6 +121,7 @@ export class HomeStats {
   private readonly _homeStats = computed(() => {
     const ready = this.ready();
     const activity = this._activity();
+    const isAdmin = this._authService.isAdmin();
     const year = new Date().getFullYear();
 
     const finishedThisYear = this.finishedReadings().filter((r) =>
@@ -111,6 +135,11 @@ export class HomeStats {
     const topAuthor = this._topAuthor();
     const streak = activity?.streak ?? 0;
 
+    // Páginas leídas hoy: solo se muestran al usuario logado (ver `stats` y `mobilePrimaryStats`).
+    const pagesToday = activity ? (activity.pagesByDay[activity.today] ?? 0) : 0;
+    // Los invitados no ven las páginas de hoy: se ignora el día de hoy al buscar el mejor día.
+    const best = activity ? bestDay(activity.pagesByDay, isAdmin ? null : activity.today) : null;
+
     return {
       readThisYear: {
         icon: 'menu_book',
@@ -122,10 +151,23 @@ export class HomeStats {
         label: 'Páginas · último año',
         value: activity ? this._format(activity.pagesYear) : NO_VALUE,
       },
+      pagesToday: {
+        icon: 'today',
+        label: 'Leídas hoy',
+        value: activity
+          ? `${this._format(pagesToday)} ${pagesToday === 1 ? 'pág.' : 'págs.'}`
+          : NO_VALUE,
+      },
       streak: {
         icon: 'local_fire_department',
         label: 'Racha actual',
         value: activity ? `${streak} ${streak === 1 ? 'día' : 'días'}` : NO_VALUE,
+      },
+      bestDay: {
+        icon: 'bolt',
+        label: 'Día con más páginas',
+        value: best ? `${this._format(best.pages)} págs.` : NO_VALUE,
+        detail: best ? formatDate(best.date, 'dd/MM/yyyy', this._locale) : undefined,
       },
       library: {
         icon: 'collections_bookmark',
@@ -198,17 +240,30 @@ export class HomeStats {
     } satisfies Record<string, HomeStat>;
   });
 
-  /** Escritorio y tablet: cifras destacadas que acompañan al mapa de calor. */
+  /** Escritorio y tablet: cifras destacadas que acompañan al mapa de calor ("Leídas hoy" solo logado). */
   protected readonly stats = computed<HomeStat[]>(() => {
     const s = this._homeStats();
-    return [s.readThisYear, s.pagesLastYear, s.streak, s.library, s.topAuthor];
+    return [
+      s.readThisYear,
+      s.pagesLastYear,
+      ...(this._authService.isAdmin() ? [s.pagesToday] : []),
+      s.streak,
+      s.bestDay,
+      s.library,
+      s.topAuthor,
+    ];
   });
 
-  /** Móvil: las tres cifras siempre visibles (con el panel recogido). */
+  /** Móvil: las cifras siempre visibles (con el panel recogido); "Leídas hoy" solo para el usuario logado. */
   protected readonly mobilePrimaryStats = computed<HomeStat[]>(() => {
     const s = this._homeStats();
     const h = this._heatmapStats();
-    return [s.pagesLastYear, h.pagesThisMonth, s.streak];
+    return [
+      s.pagesLastYear,
+      h.pagesThisMonth,
+      ...(this._authService.isAdmin() ? [s.pagesToday] : []),
+      s.streak,
+    ];
   });
 
   /** Móvil: resto de cifras, solo visibles con el panel desplegado. */
@@ -222,13 +277,15 @@ export class HomeStats {
       h.readingDays,
       h.longestStreak,
       h.bestMonth,
+      s.bestDay,
       h.pagesPerDay,
     ];
   });
 
   constructor() {
-    // Páginas del último año y racha: se recalculan al registrar/editar/borrar un avance
-    // desde cualquier punto de la app, igual que hace el mapa de calor.
+    // Páginas del último año, racha, páginas de hoy y mejor día: se recalculan al
+    // registrar/editar/borrar un avance desde cualquier punto de la app, igual que hace el
+    // mapa de calor.
     effect(() => {
       this._readingProgressSrv.progressChanged();
       void this._loadActivity();
@@ -250,7 +307,7 @@ export class HomeStats {
     return text.charAt(0).toUpperCase() + text.slice(1);
   }
 
-  /** Páginas leídas en el último año y racha actual, a partir de las páginas avanzadas por día. */
+  /** Páginas leídas en el último año, racha actual, páginas de hoy y mejor día, a partir de las páginas avanzadas por día. */
   private async _loadActivity(): Promise<void> {
     try {
       const today = new Date();
@@ -260,7 +317,12 @@ export class HomeStats {
 
       const pagesByDay = await this._readingProgressSrv.getPagesByDay(toDateString(start));
       const pagesYear = Object.values(pagesByDay).reduce((sum, n) => sum + n, 0);
-      this._activity.set({ pagesYear, streak: currentStreak(pagesByDay, today) });
+      this._activity.set({
+        pagesYear,
+        streak: currentStreak(pagesByDay, today),
+        today: toDateString(today),
+        pagesByDay,
+      });
     } catch (err) {
       console.error(err);
     }

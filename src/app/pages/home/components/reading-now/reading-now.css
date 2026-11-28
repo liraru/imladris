@@ -2,13 +2,107 @@
   display: block;
 }
 
-/* ───────────── Leyendo: tarjeta destacada ───────────── */
+/* ───────────── Cabecera: enlace + controles del carrusel ───────────── */
 
-.home__reading-list {
+.reading-now__header-end {
   display: flex;
-  flex-direction: column;
+  align-items: baseline;
   gap: 1rem;
+  min-width: 0;
 }
+
+/*
+ * Con varias lecturas aparecen los controles. Se centra el grupo en vertical y los controles
+ * llevan margen negativo, de modo que no aumentan el alto de la cabecera (lo marca el h2).
+ */
+.reading-now__header-end--nav {
+  align-self: center;
+  align-items: center;
+}
+
+.reading-now__nav {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-block: -0.4rem;
+}
+
+.reading-now__nav-btn {
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 0;
+  border: 1px solid var(--panel-border);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--gold);
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.reading-now__nav-btn:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--gold) 12%, transparent);
+}
+
+.reading-now__nav-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.reading-now__nav-btn mat-icon {
+  font-size: 1.1rem;
+  width: 1.1rem;
+  height: 1.1rem;
+}
+
+.reading-now__nav-count {
+  min-width: 2.5rem;
+  text-align: center;
+  font-size: 0.8rem;
+  letter-spacing: 0.03em;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Móvil: se navega arrastrando con el dedo; solo queda el contador (así la cabecera no se parte en dos líneas). */
+@media (max-width: 575px) {
+  .reading-now__nav-btn {
+    display: none;
+  }
+}
+
+/* ───────────── Leyendo: carrusel de tarjetas destacadas ───────────── */
+
+/*
+ * Pista horizontal con ajuste al deslizar: cada lectura ocupa el 100 % del ancho. Las
+ * diapositivas se estiran al alto de la más alta (align-items: stretch por defecto), así que
+ * el bloque mide siempre lo mismo y, con una sola lectura, exactamente lo que medía antes.
+ * `contain` evita que el gesto de arrastre llegue al "atrás" del navegador.
+ */
+.reading-now__track {
+  position: relative;
+  display: flex;
+  gap: 1rem;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.reading-now__track::-webkit-scrollbar {
+  display: none;
+}
+
+.reading-now__slide {
+  flex: 0 0 100%;
+  min-width: 0;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+}
+
+/* ───────────── Leyendo: tarjeta destacada ───────────── */
 
 .reading-hero {
   position: relative;

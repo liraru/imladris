@@ -1,4 +1,14 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
@@ -70,6 +80,12 @@ export class ReadingNow {
   /** Se emite cuando una acción (registrar avance, historial) puede haber cambiado las lecturas. */
   readonly readingsChanged = output<void>();
 
+  /** Pista desplazable del carrusel (solo existe cuando hay lecturas en curso). */
+  private readonly _track = viewChild<ElementRef<HTMLElement>>('track');
+
+  /** Índice de la lectura que se ve en el carrusel (el valor "bruto"; usar `activeIndex`). */
+  private readonly _index = signal(0);
+
   /** Lecturas en curso con porcentaje, páginas leídas, días y fecha estimada de fin ya calculados. */
   protected readonly readingNowView = computed<ReadingNowView[]>(() => {
     const progress = this.progressByReadingId();
@@ -107,6 +123,46 @@ export class ReadingNow {
       };
     });
   });
+
+  /** true cuando hay más de una lectura simultánea: solo entonces se muestran los controles del carrusel. */
+  protected readonly hasSeveral = computed(() => this.readingNowView().length > 1);
+
+  /** Índice de la lectura visible, acotado al nº de lecturas (por si una pasa a finalizada). */
+  protected readonly activeIndex = computed(() =>
+    Math.min(this._index(), Math.max(0, this.readingNowView().length - 1)),
+  );
+
+  /** Mantiene `activeIndex` sincronizado con el scroll (flechas, arrastre con el dedo, rueda, teclado). */
+  protected onTrackScroll(): void {
+    const track = this._track()?.nativeElement;
+    if (!track) return;
+
+    let nearest = 0;
+    let minDistance = Number.POSITIVE_INFINITY;
+    Array.from(track.children).forEach((child, i) => {
+      const distance = Math.abs((child as HTMLElement).offsetLeft - track.scrollLeft);
+      if (distance < minDistance) {
+        minDistance = distance;
+        nearest = i;
+      }
+    });
+    this._index.set(nearest);
+  }
+
+  /** Desplaza el carrusel hasta la lectura indicada. */
+  protected goTo(index: number): void {
+    const track = this._track()?.nativeElement;
+    const count = this.readingNowView().length;
+    if (!track || count === 0) return;
+
+    const target = Math.min(Math.max(index, 0), count - 1);
+    const slide = track.children[target] as HTMLElement | undefined;
+    if (!slide) return;
+
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    track.scrollTo({ left: slide.offsetLeft, behavior: reduceMotion ? 'auto' : 'smooth' });
+    this._index.set(target);
+  }
 
   /** Opción "Añadir" del menú de la tarjeta: abre la modal de registro de avance de la lectura. */
   protected async registerProgress(reading: YearlyReading): Promise<void> {
