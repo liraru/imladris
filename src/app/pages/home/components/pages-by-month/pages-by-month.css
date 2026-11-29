@@ -1,0 +1,114 @@
+/*
+ * Sección estrecha: nunca pasa de 25rem (con columnas de 28px como máximo el gráfico mide ~358px)
+ * y se centra si la columna es más ancha. En la columna lateral de escritorio y en la segunda
+ * fila de tablet el ancho lo marca la rejilla (20rem).
+ * El host es una columna flex para que, en tablet, la card se estire a la altura de "En cifras".
+ */
+:host {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 25rem;
+  margin-inline: auto;
+  min-width: 0;
+}
+
+.pages-by-month__note {
+  font-size: 0.72rem;
+  white-space: nowrap;
+  color: var(--text-muted);
+}
+
+/* La card ocupa el alto sobrante; el gráfico se centra en él (margin-block: auto). */
+.pages-by-month__card {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Misma altura que el gráfico (barras + separación + etiquetas) para que la card no "salte" al cargar. */
+.pages-by-month__state {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 6.95rem;
+  margin-block: auto;
+}
+
+.pages-by-month__error {
+  margin: 0;
+  font-size: 0.8rem;
+  text-align: center;
+  color: var(--text-muted);
+}
+
+.pages-by-month__plot {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin-block: auto;
+  min-width: 0;
+}
+
+/*
+ * El ancho de cada columna y el `gap` los fija el componente (en píxeles de dispositivo enteros):
+ * no usar flex-grow ni max-width. Se centran por si las columnas llegan a su ancho máximo.
+ */
+.pages-by-month__bars {
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  gap: 2px;
+  height: 5.5rem;
+  border-bottom: 1px solid var(--panel-border);
+}
+
+.pages-by-month__col {
+  flex: none;
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+}
+
+.pages-by-month__bar {
+  width: 100%;
+  border-radius: 3px 3px 0 0;
+  background: linear-gradient(
+    to top,
+    color-mix(in srgb, var(--gold) 65%, transparent),
+    var(--gold)
+  );
+  transition: filter 0.15s ease;
+}
+
+/* Mes sin lectura: marca fina para que la línea temporal se vea completa. */
+.pages-by-month__bar--empty {
+  height: 2px;
+  border-radius: 1px;
+  background: color-mix(in srgb, var(--mat-sys-on-surface) 15%, transparent);
+}
+
+.pages-by-month__col:hover .pages-by-month__bar:not(.pages-by-month__bar--empty) {
+  filter: brightness(1.2);
+}
+
+/* Etiquetas: misma rejilla (ancho y separación) que las columnas, para que cada una quede bajo su barra. */
+.pages-by-month__labels {
+  display: flex;
+  justify-content: center;
+  gap: 2px;
+}
+
+.pages-by-month__label {
+  flex: none;
+  overflow: hidden;
+  text-align: center;
+  font-size: 0.62rem;
+  line-height: 1.1rem;
+  color: var(--text-muted);
+}
+
+/* El mes en curso (incompleto) se destaca en la leyenda. */
+.pages-by-month__label--current {
+  color: var(--gold);
+}
