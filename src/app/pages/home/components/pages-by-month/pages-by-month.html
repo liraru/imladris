@@ -1,0 +1,58 @@
+<!-- Escritorio: el título va fuera de la card, como el de "Leyendo", para alinear ambas cards. -->
+@if (titleOutside()) {
+  <div class="home__section-header">
+    <h2>Páginas por mes</h2>
+    <span class="pages-by-month__note">Últimos 12 meses</span>
+  </div>
+}
+
+<div class="home__panel pages-by-month__card">
+  <!-- Tablet y móvil: el título va dentro de la card, como el de "En cifras". -->
+  @if (!titleOutside()) {
+    <div class="home__panel-header">
+      <h2 class="home__panel-title">Páginas por mes</h2>
+      <span class="pages-by-month__note">Últimos 12 meses</span>
+    </div>
+  }
+
+  @if (loading()) {
+    <div class="pages-by-month__state">
+      <mat-spinner diameter="24"></mat-spinner>
+    </div>
+  } @else if (error()) {
+    <div class="pages-by-month__state">
+      <p class="pages-by-month__error">{{ error() }}</p>
+    </div>
+  } @else {
+    <div #plot class="pages-by-month__plot" role="img" [attr.aria-label]="ariaLabel">
+      <div class="pages-by-month__bars" [style.gap.px]="gap()">
+        @for (month of months(); track month.key; let i = $index) {
+          <!-- El tooltip va en la columna entera (no solo en la barra): también se ve en meses sin lectura. -->
+          <div
+            class="pages-by-month__col"
+            [style.width.px]="colWidths()[i]"
+            [matTooltip]="month.tooltip"
+            matTooltipClass="reading-heatmap-tooltip"
+          >
+            <div
+              class="pages-by-month__bar"
+              [class.pages-by-month__bar--empty]="month.pages === 0"
+              [style.height.%]="month.pages > 0 ? month.heightPct : null"
+            ></div>
+          </div>
+        }
+      </div>
+
+      <div class="pages-by-month__labels" [style.gap.px]="gap()">
+        @for (month of months(); track month.key; let i = $index) {
+          <span
+            class="pages-by-month__label"
+            [class.pages-by-month__label--current]="month.isCurrent"
+            [style.width.px]="colWidths()[i]"
+            >{{ month.label }}</span
+          >
+        }
+      </div>
+    </div>
+  }
+</div>

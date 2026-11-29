@@ -20,6 +20,7 @@ import { ReadingProgressService } from '../../services/reading-progress.service'
 import { HomeStats } from './components/home-stats/home-stats';
 import { LastAdditions } from './components/last-additions/last-additions';
 import { LastReadings } from './components/last-readings/last-readings';
+import { PagesByMonth } from './components/pages-by-month/pages-by-month';
 import { ReadingActivity } from './components/reading-activity/reading-activity';
 import { ReadingNow } from './components/reading-now/reading-now';
 import { fromBook, fromMangaVolume, HomeItem } from './models/home-item.model';
@@ -30,10 +31,17 @@ const DESKTOP_RECENT_COUNT = 5;
 /** Nº máximo de entradas por sección en móvil. */
 const MOBILE_RECENT_COUNT = 4;
 /**
- * Nº máximo de "Últimas incorporaciones" en escritorio. Calculado para que la columna lateral
- * llene el alto de la columna principal (a 1920px de ancho) sin dejar hueco vacío debajo.
+ * Nº máximo de "Últimas incorporaciones" en tablet (entre 768px y 1099px, donde la columna lateral
+ * no se estira). Calculado para que la columna lateral llene el alto de la columna principal
+ * (a 1920px de ancho) sin dejar hueco vacío debajo cuando NO lleva el gráfico mensual.
  */
 const DESKTOP_ADDITIONS_COUNT = 7;
+/**
+ * Nº máximo de "Últimas incorporaciones" en escritorio (≥1100px), donde la columna lateral lleva
+ * encima el gráfico "Páginas por mes": ocupa el hueco de dos tarjetas, así que se muestran dos menos.
+ * Si el borde inferior de la columna lateral no coincide con el de "Últimas lecturas", ajustar aquí.
+ */
+const WIDE_ADDITIONS_COUNT = 5;
 
 @Component({
   selector: 'app-home',
@@ -42,6 +50,7 @@ const DESKTOP_ADDITIONS_COUNT = 7;
     MatProgressSpinnerModule,
     ReadingActivity,
     HomeStats,
+    PagesByMonth,
     ReadingNow,
     LastReadings,
     LastAdditions,
@@ -62,11 +71,20 @@ export class Home implements OnInit {
   /** true cuando la carga ha terminado sin error. */
   protected readonly ready = computed(() => !this.loading() && !this.error());
 
+  private readonly _breakpointObserver = inject(BreakpointObserver);
+
   /** true por debajo de 768px, igual que el resto de la app (navbar, gestión, etc.). */
   protected readonly isMobile = toSignal(
-    inject(BreakpointObserver)
-      .observe('(max-width: 767px)')
-      .pipe(map((result) => result.matches)),
+    this._breakpointObserver.observe('(max-width: 767px)').pipe(map((result) => result.matches)),
+    { initialValue: false },
+  );
+
+  /**
+   * true a partir de 1100px: las columnas van lado a lado (mismo punto de corte que home.css) y
+   * el gráfico "Páginas por mes" va en la columna lateral en vez de bajo "En cifras".
+   */
+  protected readonly isWide = toSignal(
+    this._breakpointObserver.observe('(min-width: 1100px)').pipe(map((result) => result.matches)),
     { initialValue: false },
   );
 
@@ -76,9 +94,10 @@ export class Home implements OnInit {
   );
 
   /** Nº de incorporaciones a mostrar según el tamaño de pantalla actual. */
-  protected readonly additionsCount = computed(() =>
-    this.isMobile() ? MOBILE_RECENT_COUNT : DESKTOP_ADDITIONS_COUNT,
-  );
+  protected readonly additionsCount = computed(() => {
+    if (this.isMobile()) return MOBILE_RECENT_COUNT;
+    return this.isWide() ? WIDE_ADDITIONS_COUNT : DESKTOP_ADDITIONS_COUNT;
+  });
 
   /**
    * Panel de actividad. De su mapa de calor se lee el resumen (días con lectura, racha más

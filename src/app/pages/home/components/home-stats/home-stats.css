@@ -96,13 +96,13 @@
 }
 
 /*
- * Tablet: las cifras en filas de cuatro tarjetas bajo el mapa de calor
- * (icono, valor y etiqueta apilados). Con 5-7 cifras (según haya sesión) las filas
- * quedan equilibradas.
+ * Tablet: las cifras en tarjetas (icono, valor y etiqueta apilados), en filas de dos
+ * (tres a partir de 960px). El panel comparte fila con "Páginas por mes" (20rem), así que
+ * dispone de menos ancho que a pantalla completa.
  */
 @media (min-width: 768px) and (max-width: 1099px) {
   .home__stats-list {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 1rem;
   }
 
@@ -137,6 +137,12 @@
   .home__stat-label,
   .home__stat-detail {
     white-space: normal;
+  }
+}
+
+@media (min-width: 960px) and (max-width: 1099px) {
+  .home__stats-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 

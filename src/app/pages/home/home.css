@@ -66,11 +66,26 @@
   }
 }
 
-/* ───────────── Paneles: actividad + cifras ───────────── */
+/* ───────────── Paneles: actividad + cifras (+ gráfico mensual en tablet y móvil) ───────────── */
 
 .home__overview {
   display: grid;
   gap: 1.25rem;
+}
+
+/*
+ * Tablet: el mapa de calor ocupa toda la primera fila; en la segunda, "En cifras" (1fr) y
+ * "Páginas por mes" (20rem) lado a lado, con la misma altura (align-items: stretch por defecto).
+ * En móvil (<768px) todo va apilado en una columna.
+ */
+@media (min-width: 768px) and (max-width: 1099px) {
+  .home__overview {
+    grid-template-columns: minmax(0, 1fr) 20rem;
+  }
+
+  .home__overview app-reading-activity {
+    grid-column: 1 / -1;
+  }
 }
 
 @media (min-width: 1100px) {
@@ -129,8 +144,10 @@
 
 /*
  * Escritorio (dos columnas): las dos columnas miden lo mismo de alto (align-items: stretch) y
- * la lateral es una columna flex cuyo contenido (app-last-additions) ocupa todo el alto, de
- * modo que el borde inferior de la última incorporación coincide con el de "Últimas lecturas".
+ * la lateral es una columna flex con la sección "Páginas por mes" arriba (cabecera fuera de la
+ * card, como "Leyendo", así que ambas cards arrancan a la misma altura) y app-last-additions
+ * debajo, que ocupa el resto del alto. Así el borde inferior de la última incorporación coincide
+ * con el de "Últimas lecturas".
  * El reparto del espacio sobrante entre las tarjetas lo hace last-additions.css.
  */
 @media (min-width: 1100px) {
@@ -142,6 +159,11 @@
   .home__aside {
     display: flex;
     flex-direction: column;
+    gap: 1.5rem;
+  }
+
+  .home__aside app-pages-by-month {
+    flex: 0 0 auto;
   }
 
   .home__aside app-last-additions {

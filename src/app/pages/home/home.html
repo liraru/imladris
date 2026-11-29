@@ -15,6 +15,14 @@
       [additions]="additions()"
       [heatmapSummary]="heatmapSummary()"
     />
+
+    <!--
+      Tablet: segunda fila, junto a "En cifras". Móvil: bajo "En cifras". Ambos con el título dentro
+      de la card. En escritorio va en la columna lateral, con el título fuera (ver más abajo).
+    -->
+    @if (!isWide()) {
+      <app-pages-by-month [titleOutside]="false" />
+    }
   </div>
 
   @if (loading()) {
@@ -48,6 +56,10 @@
       </div>
 
       <aside class="home__aside">
+        @if (isWide()) {
+          <app-pages-by-month [titleOutside]="true" />
+        }
+
         <app-last-additions
           [additions]="additions()"
           [finishedReadings]="finishedReadings()"
