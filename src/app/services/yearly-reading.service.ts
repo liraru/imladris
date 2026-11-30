@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { SupabaseService } from './supabase.service';
 import { YearlyReadingRow } from '../shared/models/supabase.types';
-import { YearlyReading } from '@shared/models';
+import { YearlyReading, YearlyReadingLibraryType } from '@shared/models';
 
 function toYearlyReading(row: YearlyReadingRow): YearlyReading {
   return {
@@ -13,10 +13,19 @@ function toYearlyReading(row: YearlyReadingRow): YearlyReading {
     startDate: row.start_date,
     endDate: row.end_date,
     coverUrl: row.cover_url ?? '',
+    libraryType: row.library_type ?? null,
+    libraryId: row.library_id ?? null,
   };
 }
 
-export type YearlyReadingInput = Omit<YearlyReading, 'id'>;
+/**
+ * Datos para crear/editar una lectura. El enlace con la biblioteca es opcional:
+ * `libraryType` y `libraryId` deben informarse siempre juntos (restricción de la tabla).
+ */
+export type YearlyReadingInput = Omit<YearlyReading, 'id' | 'libraryType' | 'libraryId'> & {
+  libraryType?: YearlyReadingLibraryType | null;
+  libraryId?: number | null;
+};
 
 function toRow(input: Partial<YearlyReadingInput>) {
   const row: Record<string, unknown> = {};
@@ -27,6 +36,8 @@ function toRow(input: Partial<YearlyReadingInput>) {
   if (input.startDate !== undefined) row['start_date'] = input.startDate;
   if (input.endDate !== undefined) row['end_date'] = input.endDate;
   if (input.coverUrl !== undefined) row['cover_url'] = input.coverUrl || null;
+  if (input.libraryType !== undefined) row['library_type'] = input.libraryType;
+  if (input.libraryId !== undefined) row['library_id'] = input.libraryId;
   return row;
 }
 

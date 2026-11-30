@@ -3,6 +3,7 @@ import { GENRE, DEMOGRAPHIC } from '../constants/categories.constant';
 import { COUNTRY } from '../constants/countries.constant';
 import { READING_STATUS } from '../constants/reading-status.constant';
 import { RATING } from '../constants/rating.constant';
+import { YearlyReadingLibraryType } from './yearly-reading.interface';
 
 export interface EditorialRow {
   id: number;
@@ -85,6 +86,8 @@ export interface YearlyReadingRow {
   start_date: string;
   end_date: string | null;
   cover_url: string | null;
+  library_type: YearlyReadingLibraryType | null;
+  library_id: number | null;
 }
 
 export interface ReadingProgressRow {

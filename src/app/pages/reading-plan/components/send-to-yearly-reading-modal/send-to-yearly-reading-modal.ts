@@ -68,8 +68,9 @@ export class SendToYearlyReadingModal {
 
     this.saving.set(true);
     try {
-      // Antes de guardar: busca el registro de la biblioteca y pregunta lo que corresponda.
-      // Si el usuario cancela, no se envía nada a Lecturas anuales.
+      // Antes de guardar: localiza el registro de la biblioteca por título y autor (el plan de
+      // lectura no guarda enlace) y pregunta lo que corresponda. Si el usuario cancela, no se
+      // envía nada a Lecturas anuales.
       const libraryPlan = await this._libraryLookup.prepareLibrarySync(
         {
           title: this.data.item.title,
@@ -89,6 +90,8 @@ export class SendToYearlyReadingModal {
         startDate,
         endDate,
         coverUrl: this.data.item.coverUrl,
+        libraryType: libraryPlan.link?.type ?? null,
+        libraryId: libraryPlan.link?.id ?? null,
       });
       await libraryPlan.apply();
       await this._readingPlanService.remove(this.data.item.id);

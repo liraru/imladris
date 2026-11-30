@@ -36,6 +36,32 @@
       <dt>Fin</dt>
       <dd>{{ reading.endDate ? (reading.endDate | date: 'dd/MM/yyyy') : 'Leyendo' }}</dd>
 
+      <!-- Elemento de la biblioteca enlazado a esta lectura. Solo el admin puede enlazar, cambiar
+           o quitar el enlace (el selector incluye "Quitar enlace"). -->
+      <dt>Biblioteca</dt>
+      <dd class="reading-detail-modal__link">
+        <span
+          class="reading-detail-modal__link-text"
+          [class.reading-detail-modal__link-text--empty]="!hasLink()"
+          >{{ linkText() }}</span
+        >
+        @if (authService.isAdmin()) {
+          <button
+            mat-icon-button
+            type="button"
+            class="reading-detail-modal__link-btn"
+            [disabled]="linking()"
+            [attr.aria-label]="
+              hasLink() ? 'Cambiar el elemento enlazado' : 'Enlazar con la biblioteca'
+            "
+            [attr.title]="hasLink() ? 'Cambiar el elemento enlazado' : 'Enlazar con la biblioteca'"
+            (click)="changeLink()"
+          >
+            <mat-icon>{{ hasLink() ? 'edit' : 'link' }}</mat-icon>
+          </button>
+        }
+      </dd>
+
       <!-- Las dos filas se renderizan siempre (con "—" mientras carga o si no hay avances)
            para reservar su sitio y que el gráfico de debajo no salte al llegar los datos. -->
       <dt>Media por día</dt>

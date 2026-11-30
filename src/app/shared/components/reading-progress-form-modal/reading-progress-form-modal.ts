@@ -33,7 +33,11 @@ import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { ReadingProgress, YearlyReading } from '@shared/models';
-import { LibraryLookupService, LibrarySyncPlan } from '../../../services/library-lookup.service';
+import {
+  LibraryLookupService,
+  LibrarySyncPlan,
+  toLibraryLink,
+} from '../../../services/library-lookup.service';
 import { ReadingProgressService } from '../../../services/reading-progress.service';
 import { YearlyReadingService } from '../../../services/yearly-reading.service';
 import { ThousandsPipe } from '../../pipes/thousands.pipe';
@@ -322,8 +326,8 @@ export class ReadingProgressFormModal implements OnInit {
       const recordDate = this._toDateString(raw.recordDate);
 
       // Al marcar como finalizada se fija la fecha de fin de la lectura: antes de guardar nada,
-      // busca el registro de la biblioteca y pregunta lo que corresponda. Si el usuario cancela,
-      // no se guarda ni el avance ni la finalización.
+      // localiza el registro de la biblioteca (por enlace o por título y autor) y pregunta lo
+      // que corresponda. Si el usuario cancela, no se guarda ni el avance ni la finalización.
       let libraryPlan: LibrarySyncPlan | null = null;
       if (completed) {
         const reading = this.data.reading;
@@ -333,6 +337,7 @@ export class ReadingProgressFormModal implements OnInit {
             authors: reading.authors,
             startDate: reading.startDate,
             endDate: recordDate,
+            link: toLibraryLink(reading),
           },
           { startDate: reading.startDate, endDate: reading.endDate },
         );
@@ -361,7 +366,12 @@ export class ReadingProgressFormModal implements OnInit {
       }
 
       if (completed) {
-        await this._yearlyReadingSrv.update(this.data.reading.id, { endDate: recordDate });
+        const link = libraryPlan?.link;
+        await this._yearlyReadingSrv.update(this.data.reading.id, {
+          endDate: recordDate,
+          // Si se ha localizado el registro de la biblioteca, queda enlazado.
+          ...(link ? { libraryType: link.type, libraryId: link.id } : {}),
+        });
         await libraryPlan?.apply();
       }
       this._dialogRef.close(true);

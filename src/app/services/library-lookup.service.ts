@@ -2,8 +2,8 @@ import { Injectable, inject } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { firstValueFrom } from 'rxjs';
-import { READING_STATUS } from '@shared/constants';
-import { Fanfic, YearlyReading } from '@shared/models';
+import { LANGUAGE_LABELS, READING_STATUS } from '@shared/constants';
+import { Fanfic, YearlyReading, YearlyReadingLibraryType } from '@shared/models';
 import {
   FanficDetailModal,
   FanficDetailModalData,
@@ -46,6 +46,28 @@ interface Candidate {
   target: LibraryTarget;
 }
 
+/** Referencia a un registro de la biblioteca (columnas `library_type` + `library_id`). */
+export interface LibraryLink {
+  type: YearlyReadingLibraryType;
+  id: number;
+}
+
+/** Elemento de la biblioteca listo para mostrarse en el selector de enlace manual. */
+export interface LibraryLinkOption {
+  link: LibraryLink;
+  title: string;
+  authors: string[];
+  /** "Libro", "Manga" o "Fanfic". */
+  kindLabel: string;
+  coverUrl?: string;
+  /** Datos que ayudan a distinguir ediciones de una misma obra (editorial, idioma, publicación…). */
+  details: string[];
+  /** Título normalizado: sirve para ordenar los que coinciden exactamente con una lectura. */
+  titleKey: string;
+  /** Título + autores normalizados: sirve para filtrar con el buscador. */
+  searchKey: string;
+}
+
 /** Datos de la lectura que se vuelcan en la biblioteca. */
 export interface ReadingSyncInput {
   title: string;
@@ -54,6 +76,8 @@ export interface ReadingSyncInput {
   startDate: string;
   /** yyyy-MM-dd; null = lectura en curso. */
   endDate: string | null;
+  /** Enlace ya conocido con la biblioteca; si falta o ya no existe se busca por título y autor. */
+  link?: LibraryLink | null;
 }
 
 /** Fechas de la lectura antes del cambio (no se informa al crearla). */
@@ -62,12 +86,34 @@ export interface ReadingSyncPrevious {
   endDate: string | null;
 }
 
-/** Resultado de `prepareLibrarySync`: lo que hay que ejecutar una vez guardada la lectura. */
+/** Resultado de `prepareLibrarySync`: lo que hay que guardar y ejecutar tras guardar la lectura. */
 export interface LibrarySyncPlan {
+  /** Enlace que debe guardarse en la lectura: el localizado, el que ya tenía o null si no hay ninguno. */
+  link: LibraryLink | null;
   apply(): Promise<void>;
 }
 
-const NOOP_PLAN: LibrarySyncPlan = { apply: async () => {} };
+/** Lectura con los datos necesarios para localizar su registro en la biblioteca. */
+export type LookupReading = Pick<YearlyReading, 'title' | 'authors' | 'libraryType' | 'libraryId'>;
+
+const KIND_LABELS: Record<YearlyReadingLibraryType, string> = {
+  book: 'Libro',
+  manga: 'Manga',
+  fanfic: 'Fanfic',
+};
+
+/** Enlace guardado en una lectura (`libraryType` + `libraryId`), o null si no está enlazada. */
+export function toLibraryLink(
+  reading: Pick<YearlyReading, 'libraryType' | 'libraryId'>,
+): LibraryLink | null {
+  return reading.libraryType && reading.libraryId != null
+    ? { type: reading.libraryType, id: reading.libraryId }
+    : null;
+}
+
+function noopPlan(link: LibraryLink | null): LibrarySyncPlan {
+  return { link, apply: async () => {} };
+}
 
 /** Minúsculas, sin tildes y sin ningún carácter que no sea letra o número (espacios incluidos). */
 function titleKey(value: string): string {
@@ -76,6 +122,11 @@ function titleKey(value: string): string {
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, '');
+}
+
+/** Normaliza un texto para buscar y comparar (misma normalización que el emparejado por título). */
+export function normalizeSearchText(value: string): string {
+  return titleKey(value);
 }
 
 /** Como `titleKey`, pero independiente del orden de las palabras ("King, Stephen" = "Stephen King"). */
@@ -95,10 +146,16 @@ function parseLocalDate(value: string): Date {
   return new Date(`${value.slice(0, 10)}T00:00:00`);
 }
 
+/** yyyy-MM-dd → dd/MM/yyyy. */
+function formatDate(value: string): string {
+  const [y, m, d] = value.slice(0, 10).split('-');
+  return `${d}/${m}/${y}`;
+}
+
 /**
- * Las lecturas (`yearly_readings`) no están enlazadas con la biblioteca: este servicio localiza el
- * libro, tomo de manga o fanfic equivalente por título y autor, abre su ficha de detalle y
- * mantiene sus fechas, estado y veces leído en sintonía con la lectura.
+ * Localiza el elemento de la biblioteca asociado a una lectura (primero por el enlace guardado
+ * y, si no hay o ya no existe, por título y autor), abre su ficha de detalle y mantiene sus
+ * fechas, estado y veces leído en sintonía con la lectura.
  */
 @Injectable({ providedIn: 'root' })
 export class LibraryLookupService {
@@ -119,13 +176,13 @@ export class LibraryLookupService {
    * Busca la lectura en la biblioteca y, si hay coincidencia, abre su modal de detalle.
    * Si no la hay, avisa con una notificación.
    */
-  async openFromReading(reading: Pick<YearlyReading, 'title' | 'authors'>): Promise<void> {
+  async openFromReading(reading: LookupReading): Promise<void> {
     if (this._searching) return;
     this._searching = true;
 
     let target: LibraryTarget | null;
     try {
-      target = await this._find(reading);
+      target = await this._resolve(reading, toLibraryLink(reading));
     } catch (err) {
       console.error('Error buscando la lectura en la biblioteca', err);
       this._snackBar.open('No se pudo consultar la biblioteca. Inténtalo de nuevo.', 'Cerrar', {
@@ -146,20 +203,96 @@ export class LibraryLookupService {
     await this._openDetail(target);
   }
 
+  // ---------- Enlace manual ----------
+
+  /** Todos los elementos de la biblioteca (libros, tomos de manga y fanfics) para el selector de enlace. */
+  async loadLinkOptions(): Promise<LibraryLinkOption[]> {
+    const [books, volumes, mangas, fanfics] = await Promise.all([
+      this._bookSrv.getAll(),
+      this._mangaVolumeSrv.getAll(),
+      this._mangaSrv.getAll(),
+      this._fanficSrv.getAll(),
+    ]);
+    const mangaTitleById = new Map(mangas.map((manga) => [manga.id, manga.title]));
+
+    return [
+      ...books.map((book) => this._toOption({ kind: 'book', item: fromBook(book) })),
+      ...volumes.map((volume) =>
+        this._toOption({
+          kind: 'manga',
+          item: fromMangaVolume(volume, mangaTitleById.get(volume.mangaId)),
+        }),
+      ),
+      ...fanfics.map((fanfic) => this._toOption({ kind: 'fanfic', fanfic })),
+    ];
+  }
+
+  /** Datos del elemento enlazado, o null si el registro ya no existe. */
+  async describeLink(link: LibraryLink): Promise<LibraryLinkOption | null> {
+    const target = await this._findByLink(link);
+    return target ? this._toOption(target) : null;
+  }
+
+  private _toOption(target: LibraryTarget): LibraryLinkOption {
+    const link = this._linkOf(target);
+
+    if (target.kind === 'fanfic') {
+      const fanfic = target.fanfic;
+      return this._buildOption(link, fanfic.title, [...fanfic.authors], fanfic.coverUrl, [
+        fanfic.fandoms.map((f) => f.name).join(', '),
+        LANGUAGE_LABELS[fanfic.language],
+        fanfic.releaseDate ? `Publicación ${formatDate(fanfic.releaseDate)}` : undefined,
+      ]);
+    }
+
+    const item = target.item;
+    return this._buildOption(
+      link,
+      item.title,
+      item.authors.map((a) => a.name),
+      item.coverImageUrl,
+      [
+        item.editorial?.name,
+        LANGUAGE_LABELS[item.language],
+        item.releaseDate ? `Publicación ${formatDate(item.releaseDate)}` : undefined,
+      ],
+    );
+  }
+
+  private _buildOption(
+    link: LibraryLink,
+    title: string,
+    authors: string[],
+    coverUrl: string | undefined,
+    details: (string | undefined | null)[],
+  ): LibraryLinkOption {
+    return {
+      link,
+      title,
+      authors,
+      kindLabel: KIND_LABELS[link.type],
+      coverUrl: coverUrl || undefined,
+      details: details.filter((d): d is string => !!d),
+      titleKey: titleKey(title),
+      searchKey: titleKey(`${title} ${authors.join(' ')}`),
+    };
+  }
+
   // ---------- Sincronizar lectura → biblioteca ----------
 
   /**
    * Prepara la actualización del registro de la biblioteca asociado a una lectura. Se llama ANTES
    * de guardar la lectura:
    *
-   *  - Edición sin cambios en las fechas de inicio/fin: no hace nada (ni busca ni pregunta).
+   *  - Edición sin cambios en las fechas de inicio/fin: no hace nada (ni busca ni pregunta) y
+   *    conserva el enlace que ya tenía.
    *  - Sin registro asociado: alerta "¿continuar igualmente?". Si el usuario cancela devuelve
    *    `null` y quien llama no debe guardar nada.
    *  - Con registro asociado: en una edición pregunta si se desea actualizarlo; en un alta lo
    *    actualiza sin preguntar.
    *
-   * El plan devuelto se ejecuta con `apply()` una vez guardada la lectura. `apply()` no lanza
-   * errores: avisa con una notificación.
+   * El plan devuelto lleva el `link` que debe guardarse en la lectura y un `apply()` que se
+   * ejecuta una vez guardada. `apply()` no lanza errores: avisa con una notificación.
    *
    * Reglas de actualización: inicio y fin se copian literalmente de la lectura; con fecha fin el
    * estado pasa a finalizado (y veces leído +1 solo si antes no tenía fecha fin, para no contar
@@ -171,25 +304,27 @@ export class LibraryLookupService {
     reading: ReadingSyncInput,
     previous: ReadingSyncPrevious | null,
   ): Promise<LibrarySyncPlan | null> {
+    const knownLink = reading.link ?? null;
     const isUpdate = previous !== null;
+
     if (
       previous &&
       previous.startDate === reading.startDate &&
       previous.endDate === reading.endDate
     ) {
-      return NOOP_PLAN;
+      return noopPlan(knownLink);
     }
 
     let target: LibraryTarget | null;
     try {
-      target = await this._find(reading);
+      target = await this._resolve(reading, knownLink);
     } catch (err) {
       console.error('Error buscando la lectura en la biblioteca', err);
       return confirm(
         'No se pudo consultar la biblioteca, así que no se actualizará su registro.\n\n' +
           '¿Deseas continuar igualmente? (Cancelar no guarda los cambios.)',
       )
-        ? NOOP_PLAN
+        ? noopPlan(knownLink)
         : null;
     }
 
@@ -198,21 +333,23 @@ export class LibraryLookupService {
         `No se ha encontrado ningún registro de la biblioteca asociado a "${reading.title}".\n\n` +
           '¿Deseas continuar igualmente? (Cancelar no guarda los cambios.)',
       )
-        ? NOOP_PLAN
+        ? noopPlan(null)
         : null;
     }
 
+    const found = target;
+    const link = this._linkOf(found);
+
     if (isUpdate) {
       const update = confirm(
-        `Se ha encontrado "${this._targetTitle(target)}" en la biblioteca.\n\n` +
+        `Se ha encontrado "${this._targetTitle(found)}" en la biblioteca.\n\n` +
           '¿Deseas actualizar también su registro con las fechas y el estado de esta lectura? ' +
           '(Cancelar guarda la lectura sin tocar la biblioteca.)',
       );
-      if (!update) return NOOP_PLAN;
+      if (!update) return noopPlan(link);
     }
 
-    const found = target;
-    return { apply: () => this._applyToLibrary(found, reading, previous) };
+    return { link, apply: () => this._applyToLibrary(found, reading, previous) };
   }
 
   private async _applyToLibrary(
@@ -265,10 +402,48 @@ export class LibraryLookupService {
     return target.kind === 'fanfic' ? target.fanfic.title : target.item.title;
   }
 
-  // ---------- Búsqueda ----------
+  private _linkOf(target: LibraryTarget): LibraryLink {
+    return target.kind === 'fanfic'
+      ? { type: 'fanfic', id: target.fanfic.id }
+      : { type: target.kind, id: target.item.id };
+  }
+
+  // ---------- Localización ----------
+
+  /** Por el enlace guardado; si no hay o el registro ya no existe, por título y autor. */
+  private async _resolve(
+    reading: Pick<ReadingSyncInput, 'title' | 'authors'>,
+    link: LibraryLink | null,
+  ): Promise<LibraryTarget | null> {
+    if (link) {
+      const linked = await this._findByLink(link);
+      if (linked) return linked;
+    }
+    return this._find(reading);
+  }
+
+  private async _findByLink(link: LibraryLink): Promise<LibraryTarget | null> {
+    switch (link.type) {
+      case 'book': {
+        const book = await this._bookSrv.getById(link.id);
+        return book ? { kind: 'book', item: fromBook(book) } : null;
+      }
+      case 'manga': {
+        const volume = await this._mangaVolumeSrv.getById(link.id);
+        if (!volume) return null;
+        const mangas = await this._mangaSrv.getAll();
+        const manga = mangas.find((m) => m.id === volume.mangaId);
+        return { kind: 'manga', item: fromMangaVolume(volume, manga?.title) };
+      }
+      case 'fanfic': {
+        const fanfic = await this._fanficSrv.getById(link.id);
+        return fanfic ? { kind: 'fanfic', fanfic } : null;
+      }
+    }
+  }
 
   private async _find(
-    reading: Pick<YearlyReading, 'title' | 'authors'>,
+    reading: Pick<ReadingSyncInput, 'title' | 'authors'>,
   ): Promise<LibraryTarget | null> {
     const readingTitleKey = titleKey(reading.title ?? '');
     if (!readingTitleKey) return null;
