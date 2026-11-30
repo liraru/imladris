@@ -20,6 +20,7 @@ import { firstValueFrom } from 'rxjs';
 import { ROUTES } from '@shared/constants';
 import { YearlyReading } from '@shared/models';
 import { AuthService } from '../../../../services/auth.service';
+import { LibraryLookupService } from '../../../../services/library-lookup.service';
 import { ReadingDailyChart } from '../../../../shared/components/reading-daily-chart/reading-daily-chart';
 import {
   ReadingProgressFormModal,
@@ -66,6 +67,7 @@ interface ReadingNowView {
 })
 export class ReadingNow {
   private readonly _dialog = inject(MatDialog);
+  private readonly _libraryLookup = inject(LibraryLookupService);
 
   protected readonly authService = inject(AuthService);
   protected readonly ROUTES = ROUTES;
@@ -162,6 +164,11 @@ export class ReadingNow {
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     track.scrollTo({ left: slide.offsetLeft, behavior: reduceMotion ? 'auto' : 'smooth' });
     this._index.set(target);
+  }
+
+  /** Opción "Ver en biblioteca" del menú: busca la lectura por título y autor y abre su ficha. */
+  protected async openInLibrary(reading: YearlyReading): Promise<void> {
+    await this._libraryLookup.openFromReading(reading);
   }
 
   /** Opción "Añadir" del menú de la tarjeta: abre la modal de registro de avance de la lectura. */

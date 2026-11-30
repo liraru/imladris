@@ -64,18 +64,22 @@
         }
 
         <div class="reading-hero__cover">
-          @if (authService.isAdmin()) {
-            <button
-              mat-icon-button
-              class="library-card__menu-trigger library-menu-trigger"
-              type="button"
-              [matMenuTriggerFor]="readingMenu"
-              (click)="$event.stopPropagation()"
-              aria-label="Opciones"
-            >
-              <mat-icon>more_vert</mat-icon>
+          <button
+            mat-icon-button
+            class="library-card__menu-trigger library-menu-trigger"
+            type="button"
+            [matMenuTriggerFor]="readingMenu"
+            (click)="$event.stopPropagation()"
+            aria-label="Opciones"
+          >
+            <mat-icon>more_vert</mat-icon>
+          </button>
+          <mat-menu #readingMenu="matMenu">
+            <button mat-menu-item type="button" (click)="openInLibrary(item.reading)">
+              <mat-icon>local_library</mat-icon>
+              <span>Ver en biblioteca</span>
             </button>
-            <mat-menu #readingMenu="matMenu">
+            @if (authService.isAdmin()) {
               <button mat-menu-item type="button" (click)="registerProgress(item.reading)">
                 <mat-icon>add</mat-icon>
                 <span>Añadir</span>
@@ -84,8 +88,8 @@
                 <mat-icon>history</mat-icon>
                 <span>Historial</span>
               </button>
-            </mat-menu>
-          }
+            }
+          </mat-menu>
           @if (item.reading.coverUrl) {
             <img
               [src]="item.reading.coverUrl"

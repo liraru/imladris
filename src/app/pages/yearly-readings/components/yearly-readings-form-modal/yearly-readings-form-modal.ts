@@ -6,7 +6,12 @@ import {
 } from '@angular/material/autocomplete';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDatepickerModule } from '@angular/material/datepicker';
-import { MAT_DIALOG_DATA, MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import {
+  MAT_DIALOG_DATA,
+  MatDialog,
+  MatDialogModule,
+  MatDialogRef,
+} from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
@@ -14,6 +19,7 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { YearlyReading } from '@shared/models';
 import { BookService } from '../../../../services/book.service';
 import { FanficService } from '../../../../services/fanfic.service';
+import { LibraryLookupService } from '../../../../services/library-lookup.service';
 import { MangaVolumeService } from '../../../../services/manga-volume.service';
 import { YearlyReadingService } from '../../../../services/yearly-reading.service';
 import { dateRangeValidator } from '../../../../shared/validators/date-range.validator';
@@ -59,6 +65,7 @@ export class YearlyReadingsFormModal implements OnInit {
   private readonly _bookService = inject(BookService);
   private readonly _mangaVolumeService = inject(MangaVolumeService);
   private readonly _fanficService = inject(FanficService);
+  private readonly _libraryLookup = inject(LibraryLookupService);
   private readonly _dialog = inject(MatDialog);
   protected readonly data = inject<YearlyReadingsFormModalData>(MAT_DIALOG_DATA);
 
@@ -136,11 +143,27 @@ export class YearlyReadingsFormModal implements OnInit {
 
     this.saving.set(true);
     try {
-      if (this.data.reading) {
-        await this._service.update(this.data.reading.id, input);
+      const reading = this.data.reading;
+
+      // Antes de guardar: busca el registro de la biblioteca y pregunta lo que corresponda.
+      // Si el usuario cancela, no se guarda nada.
+      const libraryPlan = await this._libraryLookup.prepareLibrarySync(
+        {
+          title: input.title,
+          authors: input.authors,
+          startDate: input.startDate,
+          endDate: input.endDate,
+        },
+        reading ? { startDate: reading.startDate, endDate: reading.endDate } : null,
+      );
+      if (!libraryPlan) return;
+
+      if (reading) {
+        await this._service.update(reading.id, input);
       } else {
         await this._service.create(input);
       }
+      await libraryPlan.apply();
       this._dialogRef.close(true);
     } finally {
       this.saving.set(false);
