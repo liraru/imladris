@@ -6,7 +6,12 @@ import {
 } from '@angular/material/autocomplete';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDatepickerModule } from '@angular/material/datepicker';
-import { MAT_DIALOG_DATA, MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import {
+  MAT_DIALOG_DATA,
+  MatDialog,
+  MatDialogModule,
+  MatDialogRef,
+} from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
@@ -14,6 +19,11 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { YearlyReading } from '@shared/models';
 import { BookService } from '../../../../services/book.service';
 import { FanficService } from '../../../../services/fanfic.service';
+import {
+  LibraryLink,
+  LibraryLookupService,
+  toLibraryLink,
+} from '../../../../services/library-lookup.service';
 import { MangaVolumeService } from '../../../../services/manga-volume.service';
 import { YearlyReadingService } from '../../../../services/yearly-reading.service';
 import { dateRangeValidator } from '../../../../shared/validators/date-range.validator';
@@ -33,6 +43,8 @@ interface LibrarySuggestion {
    * llevan un número de páginas propio en su ficha, así que para ellos queda `undefined`.
    */
   pages?: number;
+  /** Registro de la biblioteca del que procede la sugerencia. */
+  link: LibraryLink;
 }
 
 @Component({
@@ -59,6 +71,7 @@ export class YearlyReadingsFormModal implements OnInit {
   private readonly _bookService = inject(BookService);
   private readonly _mangaVolumeService = inject(MangaVolumeService);
   private readonly _fanficService = inject(FanficService);
+  private readonly _libraryLookup = inject(LibraryLookupService);
   private readonly _dialog = inject(MatDialog);
   protected readonly data = inject<YearlyReadingsFormModalData>(MAT_DIALOG_DATA);
 
@@ -68,6 +81,11 @@ export class YearlyReadingsFormModal implements OnInit {
   protected readonly librarySearchControl = new FormControl<string>('', { nonNullable: true });
   private readonly _librarySuggestions = signal<LibrarySuggestion[]>([]);
   protected readonly filteredLibrarySuggestions = signal<LibrarySuggestion[]>([]);
+
+  /** Registro de la biblioteca enlazado a esta lectura (el que ya tenía o el de la sugerencia elegida). */
+  private _link: LibraryLink | null = null;
+  /** Título con el que se estableció el enlace: si el usuario lo cambia a mano, el enlace deja de valer. */
+  private _linkedTitle = '';
 
   protected readonly form = this._fb.nonNullable.group(
     {
@@ -85,11 +103,17 @@ export class YearlyReadingsFormModal implements OnInit {
     this.librarySearchControl.valueChanges.subscribe((term) => {
       this.filteredLibrarySuggestions.set(this._filterSuggestions(term));
     });
+
+    this.form.controls.title.valueChanges.subscribe((title) => {
+      if (this._link && title.trim() !== this._linkedTitle) this._link = null;
+    });
   }
 
   async ngOnInit(): Promise<void> {
     const reading = this.data.reading;
     if (reading) {
+      this._link = toLibraryLink(reading);
+      this._linkedTitle = reading.title.trim();
       this.form.patchValue({
         title: reading.title,
         authors: reading.authors.join(', '),
@@ -110,6 +134,9 @@ export class YearlyReadingsFormModal implements OnInit {
       coverUrl: suggestion.coverUrl ?? '',
       ...(suggestion.pages != null ? { pages: suggestion.pages } : {}),
     });
+    // Después del patchValue: este cambia el título y habría descartado el enlace.
+    this._link = suggestion.link;
+    this._linkedTitle = suggestion.title.trim();
     this.librarySearchControl.setValue('', { emitEvent: false });
     this.filteredLibrarySuggestions.set(this._librarySuggestions());
   }
@@ -136,11 +163,34 @@ export class YearlyReadingsFormModal implements OnInit {
 
     this.saving.set(true);
     try {
-      if (this.data.reading) {
-        await this._service.update(this.data.reading.id, input);
+      const reading = this.data.reading;
+
+      // Antes de guardar: localiza el registro de la biblioteca (por enlace o por título y autor)
+      // y pregunta lo que corresponda. Si el usuario cancela, no se guarda nada.
+      const libraryPlan = await this._libraryLookup.prepareLibrarySync(
+        {
+          title: input.title,
+          authors: input.authors,
+          startDate: input.startDate,
+          endDate: input.endDate,
+          link: this._link,
+        },
+        reading ? { startDate: reading.startDate, endDate: reading.endDate } : null,
+      );
+      if (!libraryPlan) return;
+
+      const payload = {
+        ...input,
+        libraryType: libraryPlan.link?.type ?? null,
+        libraryId: libraryPlan.link?.id ?? null,
+      };
+
+      if (reading) {
+        await this._service.update(reading.id, payload);
       } else {
-        await this._service.create(input);
+        await this._service.create(payload);
       }
+      await libraryPlan.apply();
       this._dialogRef.close(true);
     } finally {
       this.saving.set(false);
@@ -164,12 +214,14 @@ export class YearlyReadingsFormModal implements OnInit {
       title: b.title,
       authors: b.authors.map((a) => a.name),
       coverUrl: b.coverImageUrl,
+      link: { type: 'book', id: b.id },
     }));
 
     const fromVolumes: LibrarySuggestion[] = volumes.map((v) => ({
       title: `${v.title} ${!!v.volumeNumber ? `Vol. ${v.volumeNumber}` : v.notes}`,
       authors: v.authors.map((a) => a.name),
       coverUrl: v.coverImageUrl,
+      link: { type: 'manga', id: v.id },
     }));
 
     const fromFanfics: LibrarySuggestion[] = fanfics.map((f) => ({
@@ -177,6 +229,7 @@ export class YearlyReadingsFormModal implements OnInit {
       authors: f.authors.map((a) => a),
       coverUrl: f.coverUrl,
       pages: f.pages,
+      link: { type: 'fanfic', id: f.id },
     }));
 
     const all = [...fromBooks, ...fromVolumes, ...fromFanfics];

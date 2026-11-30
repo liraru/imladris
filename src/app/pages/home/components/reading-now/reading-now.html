@@ -64,28 +64,32 @@
         }
 
         <div class="reading-hero__cover">
-          @if (authService.isAdmin()) {
-            <button
-              mat-icon-button
-              class="library-card__menu-trigger library-menu-trigger"
-              type="button"
-              [matMenuTriggerFor]="readingMenu"
-              (click)="$event.stopPropagation()"
-              aria-label="Opciones"
-            >
-              <mat-icon>more_vert</mat-icon>
-            </button>
-            <mat-menu #readingMenu="matMenu">
+          <button
+            mat-icon-button
+            class="library-card__menu-trigger library-menu-trigger"
+            type="button"
+            [matMenuTriggerFor]="readingMenu"
+            (click)="$event.stopPropagation()"
+            aria-label="Opciones"
+          >
+            <mat-icon>more_vert</mat-icon>
+          </button>
+          <mat-menu #readingMenu="matMenu">
+            @if (authService.isAdmin()) {
               <button mat-menu-item type="button" (click)="registerProgress(item.reading)">
                 <mat-icon>add</mat-icon>
-                <span>Añadir</span>
+                <span>Añadir avance</span>
               </button>
               <button mat-menu-item type="button" (click)="openHistory(item.reading)">
                 <mat-icon>history</mat-icon>
-                <span>Historial</span>
+                <span>Historial de avances</span>
               </button>
-            </mat-menu>
-          }
+            }
+            <button mat-menu-item type="button" (click)="openInLibrary(item.reading)">
+              <mat-icon>local_library</mat-icon>
+              <span>Ver en biblioteca</span>
+            </button>
+          </mat-menu>
           @if (item.reading.coverUrl) {
             <img
               [src]="item.reading.coverUrl"

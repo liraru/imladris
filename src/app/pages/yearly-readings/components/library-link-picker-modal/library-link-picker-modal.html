@@ -1,0 +1,72 @@
+<h2 mat-dialog-title>Enlazar con la biblioteca</h2>
+
+<mat-dialog-content class="link-picker">
+  <p class="link-picker__intro">
+    Elige el elemento de la biblioteca que corresponde a
+    <strong>{{ data.reading.title }}</strong
+    >. Los datos de la biblioteca no se modifican.
+  </p>
+
+  <mat-form-field appearance="outline" class="link-picker__search" subscriptSizing="dynamic">
+    <mat-label>Buscar por título o autor</mat-label>
+    <input matInput type="search" [formControl]="searchControl" autocomplete="off" />
+    <mat-icon matSuffix>search</mat-icon>
+  </mat-form-field>
+
+  @if (loading()) {
+    <div class="link-picker__state">
+      <mat-spinner diameter="32"></mat-spinner>
+    </div>
+  } @else if (error()) {
+    <p class="link-picker__state">{{ error() }}</p>
+  } @else if (visible().length === 0) {
+    <p class="link-picker__state">No hay elementos que coincidan con la búsqueda.</p>
+  } @else {
+    <ul class="link-picker__list">
+      @for (option of visible(); track option.link.type + '-' + option.link.id) {
+        <li>
+          <button
+            type="button"
+            class="link-picker__option"
+            [class.link-picker__option--current]="isCurrent(option)"
+            (click)="select(option)"
+          >
+            <span class="link-picker__thumb">
+              @if (option.coverUrl) {
+                <img [src]="option.coverUrl" alt="" loading="lazy" />
+              } @else {
+                <mat-icon>menu_book</mat-icon>
+              }
+            </span>
+
+            <span class="link-picker__info">
+              <span class="link-picker__title">{{ option.title }}</span>
+              <span class="link-picker__author">
+                {{ option.authors.join(', ') || 'Autor desconocido' }}
+              </span>
+              <span class="link-picker__details">{{ detailLine(option) }}</span>
+            </span>
+
+            @if (isCurrent(option)) {
+              <span class="link-picker__badge">Enlazado</span>
+            }
+          </button>
+        </li>
+      }
+    </ul>
+
+    @if (hiddenCount() > 0) {
+      <p class="link-picker__more">
+        Mostrando {{ visible().length }} de {{ filtered().length }}. Afina la búsqueda para ver el
+        resto.
+      </p>
+    }
+  }
+</mat-dialog-content>
+
+<mat-dialog-actions align="end">
+  @if (data.currentLink) {
+    <button mat-button type="button" (click)="unlink()">Quitar enlace</button>
+  }
+  <button mat-button type="button" (click)="cancel()">Cancelar</button>
+</mat-dialog-actions>

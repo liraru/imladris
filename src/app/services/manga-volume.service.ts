@@ -53,7 +53,8 @@ export interface MangaVolumeInput {
   coverImageUrl?: string;
   adquisitionDate?: Date;
   startDate?: Date;
-  finishDate?: Date;
+  /** `null` vacía la fecha de fin; `undefined` la deja como está. */
+  finishDate?: Date | null;
   notes?: string;
   language: MangaVolume['language'];
   editorialId: number;
@@ -61,7 +62,7 @@ export interface MangaVolumeInput {
   timesRead?: number;
 }
 
-function toDateString(date?: Date): string | null {
+function toDateString(date?: Date | null): string | null {
   if (!date) return null;
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, '0');

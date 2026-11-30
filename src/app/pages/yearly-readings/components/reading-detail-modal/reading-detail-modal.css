@@ -76,6 +76,31 @@
   font-weight: 500;
   font-size: 0.95rem;
 }
+.reading-detail-modal__link {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.reading-detail-modal__link-text {
+  flex: 1;
+  min-width: 0;
+}
+.reading-detail-modal__link-text--empty {
+  font-weight: 400;
+  color: var(--mat-sys-on-surface-variant);
+}
+.reading-detail-modal__link-btn {
+  --mat-icon-button-state-layer-size: 32px;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  padding: 4px;
+}
+.reading-detail-modal__link-btn mat-icon {
+  font-size: 1.1rem;
+  width: 1.1rem;
+  height: 1.1rem;
+}
 .reading-detail-modal__chart {
   margin-top: 1rem;
   min-width: 0;

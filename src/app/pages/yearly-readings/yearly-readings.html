@@ -81,6 +81,10 @@
                   <mat-icon>visibility</mat-icon>
                   <span>Ver detalle</span>
                 </button>
+                <button mat-menu-item type="button" (click)="openInLibrary(reading)">
+                  <mat-icon>local_library</mat-icon>
+                  <span>Ver en biblioteca</span>
+                </button>
                 @if (authService.isAdmin()) {
                   <button mat-menu-item type="button" (click)="openEditModal(reading)">
                     <mat-icon>edit</mat-icon>
