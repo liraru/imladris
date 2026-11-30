@@ -33,6 +33,7 @@ import {
   ReadingProgressHistoryModalData,
 } from './components/reading-progress-history-modal/reading-progress-history-modal';
 import { AuthService } from '../../services/auth.service';
+import { LibraryLookupService } from '../../services/library-lookup.service';
 import { YearlyReadingService } from '../../services/yearly-reading.service';
 import { ReadingProgressService } from '../../services/reading-progress.service';
 import { YearlyReading } from '@shared/models';
@@ -84,6 +85,7 @@ const BLOB_URL_LIFETIME_MS = 60_000;
 export class YearlyReadings implements OnInit {
   private readonly _service = inject(YearlyReadingService);
   private readonly _readingProgressSrv = inject(ReadingProgressService);
+  private readonly _libraryLookup = inject(LibraryLookupService);
   private readonly _dialog = inject(MatDialog);
   private readonly _snackBar = inject(MatSnackBar);
   private readonly _document = inject(DOCUMENT);
@@ -146,13 +148,37 @@ export class YearlyReadings implements OnInit {
 
   /** Se abre al clicar la tarjeta o desde "Ver detalle" del menú; "Editar" dentro de la ficha reenvía a la edición. */
   protected async openDetailModal(reading: YearlyReading): Promise<void> {
+    let linkChanged = false;
+
     const ref = this._dialog.open<
       ReadingDetailModal,
       ReadingDetailModalData,
       ReadingDetailModalResult
-    >(ReadingDetailModal, { width: '640px', maxWidth: '95vw', data: { reading } });
+    >(ReadingDetailModal, {
+      width: '640px',
+      maxWidth: '95vw',
+      data: {
+        reading,
+        linkChanged: () => {
+          linkChanged = true;
+        },
+      },
+    });
     const result = await firstValueFrom(ref.afterClosed());
-    if (result?.edit) await this.openEditModal(reading);
+
+    // Si dentro de la ficha se ha cambiado el enlace con la biblioteca, se recargan las lecturas
+    // para trabajar con el enlace actualizado (también al editar y en la próxima apertura).
+    if (linkChanged) await this._refreshReadings();
+
+    if (result?.edit) {
+      const latest = this.readings().find((r) => r.id === reading.id) ?? reading;
+      await this.openEditModal(latest);
+    }
+  }
+
+  /** Opción "Ver en biblioteca" del menú: busca la lectura por título y autor y abre su ficha. */
+  protected async openInLibrary(reading: YearlyReading): Promise<void> {
+    await this._libraryLookup.openFromReading(reading);
   }
 
   protected async openHistoryModal(reading: YearlyReading): Promise<void> {

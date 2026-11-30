@@ -33,6 +33,11 @@ import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { ReadingProgress, YearlyReading } from '@shared/models';
+import {
+  LibraryLookupService,
+  LibrarySyncPlan,
+  toLibraryLink,
+} from '../../../services/library-lookup.service';
 import { ReadingProgressService } from '../../../services/reading-progress.service';
 import { YearlyReadingService } from '../../../services/yearly-reading.service';
 import { ThousandsPipe } from '../../pipes/thousands.pipe';
@@ -103,6 +108,7 @@ export class ReadingProgressFormModal implements OnInit {
   private readonly _dialog = inject(MatDialog);
   private readonly _service = inject(ReadingProgressService);
   private readonly _yearlyReadingSrv = inject(YearlyReadingService);
+  private readonly _libraryLookup = inject(LibraryLookupService);
   protected readonly data = inject<ReadingProgressFormModalData>(MAT_DIALOG_DATA);
 
   protected readonly isEdit = !!this.data.progress;
@@ -318,6 +324,26 @@ export class ReadingProgressFormModal implements OnInit {
     this.error.set(null);
     try {
       const recordDate = this._toDateString(raw.recordDate);
+
+      // Al marcar como finalizada se fija la fecha de fin de la lectura: antes de guardar nada,
+      // localiza el registro de la biblioteca (por enlace o por título y autor) y pregunta lo
+      // que corresponda. Si el usuario cancela, no se guarda ni el avance ni la finalización.
+      let libraryPlan: LibrarySyncPlan | null = null;
+      if (completed) {
+        const reading = this.data.reading;
+        libraryPlan = await this._libraryLookup.prepareLibrarySync(
+          {
+            title: reading.title,
+            authors: reading.authors,
+            startDate: reading.startDate,
+            endDate: recordDate,
+            link: toLibraryLink(reading),
+          },
+          { startDate: reading.startDate, endDate: reading.endDate },
+        );
+        if (!libraryPlan) return;
+      }
+
       const source = completed
         ? 'page'
         : (this._lastEdited ?? (raw.page != null ? 'page' : 'percentage'));
@@ -340,7 +366,13 @@ export class ReadingProgressFormModal implements OnInit {
       }
 
       if (completed) {
-        await this._yearlyReadingSrv.update(this.data.reading.id, { endDate: recordDate });
+        const link = libraryPlan?.link;
+        await this._yearlyReadingSrv.update(this.data.reading.id, {
+          endDate: recordDate,
+          // Si se ha localizado el registro de la biblioteca, queda enlazado.
+          ...(link ? { libraryType: link.type, libraryId: link.id } : {}),
+        });
+        await libraryPlan?.apply();
       }
       this._dialogRef.close(true);
     } catch (e) {

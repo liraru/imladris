@@ -1,0 +1,104 @@
+.link-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  max-height: 70vh;
+}
+.link-picker__intro {
+  margin: 0;
+  color: var(--mat-sys-on-surface-variant);
+  font-size: 0.9rem;
+}
+.link-picker__search {
+  width: 100%;
+}
+.link-picker__state {
+  display: flex;
+  justify-content: center;
+  margin: 1rem 0;
+  color: var(--mat-sys-on-surface-variant);
+  text-align: center;
+}
+.link-picker__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+.link-picker__option {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.5rem 0.6rem;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  background: transparent;
+  border: 1px solid color-mix(in srgb, var(--mat-sys-on-surface) 12%, transparent);
+  border-radius: var(--mat-sys-corner-medium, 10px);
+}
+.link-picker__option:hover,
+.link-picker__option:focus-visible {
+  background: color-mix(in srgb, var(--mat-sys-primary) 8%, transparent);
+}
+.link-picker__option--current {
+  border-color: var(--mat-sys-primary);
+}
+.link-picker__thumb {
+  flex: none;
+  width: 44px;
+  height: 64px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+  background: var(--mat-sys-surface-container-high);
+  color: var(--mat-sys-on-surface-variant);
+}
+.link-picker__thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.link-picker__info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+.link-picker__title {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.link-picker__author {
+  font-size: 0.85rem;
+  color: var(--mat-sys-on-surface-variant);
+  overflow-wrap: anywhere;
+}
+.link-picker__details {
+  font-size: 0.78rem;
+  color: var(--mat-sys-primary);
+  overflow-wrap: anywhere;
+}
+.link-picker__badge {
+  flex: none;
+  padding: 0.1rem 0.5rem;
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--mat-sys-on-primary);
+  background: var(--mat-sys-primary);
+  border-radius: 999px;
+}
+.link-picker__more {
+  margin: 0;
+  font-size: 0.8rem;
+  text-align: center;
+  color: var(--mat-sys-on-surface-variant);
+}

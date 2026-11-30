@@ -67,7 +67,8 @@ export interface FanficInput {
   releaseDate?: Date;
   adquisitionDate?: Date;
   startDate?: Date;
-  finishDate?: Date;
+  /** `null` vacía la fecha de fin; `undefined` la deja como está. */
+  finishDate?: Date | null;
   triggerWarnings?: string[];
   language: Fanfic['language'];
   tags?: string[];
@@ -80,7 +81,7 @@ export interface FanficInput {
   timesRead?: number;
 }
 
-function toDateString(date?: Date): string | null {
+function toDateString(date?: Date | null): string | null {
   if (!date) return null;
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, '0');
