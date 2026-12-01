@@ -1,0 +1,27 @@
+:host {
+  display: block;
+}
+
+.modal-content {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 340px;
+  max-width: 90vw;
+}
+
+.modal-intro {
+  margin: 0 0 0.75rem;
+  color: var(--mat-sys-on-surface-variant);
+  font-size: 0.9rem;
+}
+
+mat-dialog-actions button[type='submit'] {
+  min-width: 96px;
+}
+
+@media (max-width: 575px) {
+  .modal-content {
+    min-width: 0;
+  }
+}

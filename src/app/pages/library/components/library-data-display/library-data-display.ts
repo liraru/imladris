@@ -88,6 +88,10 @@ export class LibraryDataDisplay {
   public readonly markFinished = output<LibraryItem>();
   /** Se emite cuando el usuario elige marcar/desmarcar como favorito en el menú contextual. */
   public readonly toggleFavorite = output<LibraryItem>();
+  /** Se emite cuando el usuario elige "Enviar a plan de lectura" en el menú contextual. */
+  public readonly sendToPlan = output<LibraryItem>();
+  /** Se emite cuando el usuario elige "Enviar a lecturas anuales" en el menú contextual. */
+  public readonly sendToYearly = output<LibraryItem>();
 
   protected readonly MODE = MODE;
   protected readonly TYPE = TYPE;

@@ -88,55 +88,30 @@
             </span>
 
             <span class="reading-plan-table__actions-col">
-              <span class="reading-plan-table__actions reading-plan-table__desktop-only">
-                <button
-                  mat-icon-button
-                  type="button"
-                  class="reading-plan-table__action-btn reading-plan-table__action-btn--send"
-                  matTooltip="Enviar a Lecturas anuales"
-                  (click)="openSendModal(item)"
-                >
-                  <mat-icon>send</mat-icon>
-                </button>
-                <button
-                  mat-icon-button
-                  type="button"
-                  class="reading-plan-table__action-btn"
-                  matTooltip="Editar"
-                  (click)="openEditModal(item)"
-                >
-                  <mat-icon>edit</mat-icon>
-                </button>
-                <button
-                  mat-icon-button
-                  type="button"
-                  class="reading-plan-table__action-btn"
-                  matTooltip="Eliminar"
-                  (click)="remove(item)"
-                >
-                  <mat-icon>delete</mat-icon>
-                </button>
-              </span>
-
               <button
                 mat-icon-button
                 type="button"
-                class="reading-plan-table__menu-btn reading-plan-table__mobile-only"
+                class="reading-plan-table__menu-btn"
                 aria-label="Acciones"
                 [matMenuTriggerFor]="menu"
               >
                 <mat-icon>more_vert</mat-icon>
               </button>
               <mat-menu #menu="matMenu">
-                <button mat-menu-item (click)="openSendModal(item)">
+                <button mat-menu-item type="button" (click)="viewInLibrary(item)">
+                  <mat-icon>local_library</mat-icon>
+                  <span>Ver en biblioteca</span>
+                </button>
+                <button mat-menu-item type="button" (click)="openSendModal(item)">
                   <mat-icon>send</mat-icon>
                   <span>Enviar a Lecturas anuales</span>
                 </button>
-                <button mat-menu-item (click)="openEditModal(item)">
+                <button mat-menu-item type="button" (click)="openEditModal(item)">
                   <mat-icon>edit</mat-icon>
                   <span>Editar</span>
                 </button>
-                <button mat-menu-item (click)="remove(item)">
+                <mat-divider></mat-divider>
+                <button mat-menu-item type="button" (click)="remove(item)">
                   <mat-icon>delete</mat-icon>
                   <span>Eliminar</span>
                 </button>

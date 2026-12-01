@@ -50,6 +50,11 @@
         <span class="home__stat-detail">{{ stat.detail }}</span>
       }
     </div>
-    <span class="home__stat-value" [matTooltip]="stat.tooltip">{{ stat.value }}</span>
+    <span
+      class="home__stat-value"
+      [matTooltip]="stat.tooltip"
+      matTooltipClass="reading-heatmap-tooltip"
+      >{{ stat.value }}</span
+    >
   </li>
 </ng-template>

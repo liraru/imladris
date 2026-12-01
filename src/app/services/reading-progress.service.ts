@@ -22,6 +22,13 @@ export interface ReadingProgressInput {
   percentage?: number;
 }
 
+/** Páginas leídas en una fecha concreta en una obra (lectura) determinada. */
+export interface ReadingPagesOnDate {
+  readingId: number;
+  title: string;
+  pages: number;
+}
+
 @Injectable({ providedIn: 'root' })
 export class ReadingProgressService {
   private readonly supabase = inject(SupabaseService).client;
@@ -91,6 +98,43 @@ export class ReadingProgressService {
       result[row.reading_id] = (result[row.reading_id] ?? 0) + row.pages_advanced;
     }
     return result;
+  }
+
+  /**
+   * Obras leídas en una fecha concreta (yyyy-MM-dd) con las páginas de cada una: suma de los
+   * `pages_advanced` de ese día por lectura (en curso o ya finalizada), más su título. De más a
+   * menos páginas; a igualdad, por título. Las obras sin páginas ese día no aparecen.
+   */
+  async getReadingsOnDate(date: string): Promise<ReadingPagesOnDate[]> {
+    const { data, error } = await this.supabase
+      .from(this.table)
+      .select('reading_id, pages_advanced')
+      .eq('record_date', date);
+    if (error) throw error;
+
+    const pagesByReading = new Map<number, number>();
+    for (const row of (data ?? []) as { reading_id: number; pages_advanced: number }[]) {
+      pagesByReading.set(
+        row.reading_id,
+        (pagesByReading.get(row.reading_id) ?? 0) + row.pages_advanced,
+      );
+    }
+
+    const readingIds = [...pagesByReading.keys()];
+    if (readingIds.length === 0) return [];
+
+    const { data: readings, error: readingsError } = await this.supabase
+      .from('yearly_readings')
+      .select('id, title')
+      .in('id', readingIds);
+    if (readingsError) throw readingsError;
+
+    const result: ReadingPagesOnDate[] = [];
+    for (const reading of (readings ?? []) as { id: number; title: string }[]) {
+      const pages = pagesByReading.get(reading.id) ?? 0;
+      if (pages !== 0) result.push({ readingId: reading.id, title: reading.title, pages });
+    }
+    return result.sort((a, b) => b.pages - a.pages || a.title.localeCompare(b.title, 'es'));
   }
 
   /** Suma de páginas avanzadas por día (todas las lecturas), para el mapa de calor de la home. */
