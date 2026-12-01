@@ -7,6 +7,7 @@ import {
   moveItemInArray,
 } from '@angular/cdk/drag-drop';
 import { MatDialog } from '@angular/material/dialog';
+import { MatDividerModule } from '@angular/material/divider';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
 import { MatMenuModule } from '@angular/material/menu';
@@ -21,6 +22,7 @@ import {
   SendToYearlyReadingModal,
   SendToYearlyReadingModalData,
 } from './components/send-to-yearly-reading-modal/send-to-yearly-reading-modal';
+import { LibraryLookupService } from '../../services/library-lookup.service';
 import { ReadingPlanService } from '../../services/reading-plan.service';
 import { ReadingPlanItem } from '@shared/models';
 
@@ -29,6 +31,7 @@ import { ReadingPlanItem } from '@shared/models';
     CdkDropList,
     CdkDrag,
     CdkDragHandle,
+    MatDividerModule,
     MatIconModule,
     MatButtonModule,
     MatMenuModule,
@@ -42,6 +45,7 @@ import { ReadingPlanItem } from '@shared/models';
 })
 export class ReadingPlan implements OnInit {
   private readonly _service = inject(ReadingPlanService);
+  private readonly _libraryLookup = inject(LibraryLookupService);
   private readonly _dialog = inject(MatDialog);
 
   protected readonly items = signal<ReadingPlanItem[]>([]);
@@ -141,6 +145,19 @@ export class ReadingPlan implements OnInit {
     });
     const sent = await firstValueFrom(ref.afterClosed());
     if (sent) await this.load();
+  }
+
+  /**
+   * Busca el elemento en la biblioteca por título y autor (el plan no guarda enlace) y, si lo
+   * encuentra, abre su modal de detalle; si no, avisa con la misma notificación que Lecturas anuales.
+   */
+  protected async viewInLibrary(item: ReadingPlanItem): Promise<void> {
+    await this._libraryLookup.openFromReading({
+      title: item.title,
+      authors: item.authors,
+      libraryType: null,
+      libraryId: null,
+    });
   }
 
   protected async remove(item: ReadingPlanItem): Promise<void> {

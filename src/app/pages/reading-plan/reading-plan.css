@@ -45,10 +45,10 @@
   overflow: hidden;
 }
 
-/* Grid de escritorio: arrastre · portada · título · autores · páginas · acciones */
+/* Grid de escritorio: arrastre · portada · título · autores · páginas · menú de acciones */
 .reading-plan-table__row {
   display: grid;
-  grid-template-columns: 2.5rem 48px 1fr 200px 90px 124px;
+  grid-template-columns: 2.5rem 48px 1fr 200px 90px 2.5rem;
   align-items: center;
   gap: 0 1rem;
   padding: 0.6rem 1rem;
@@ -141,32 +141,6 @@
 .reading-plan-table__actions-col {
   display: flex;
   justify-content: flex-end;
-}
-
-.reading-plan-table__actions {
-  display: flex;
-  align-items: center;
-  gap: 0.25rem;
-}
-
-.reading-plan-table__action-btn {
-  width: 36px !important;
-  height: 36px !important;
-  padding: 0 !important;
-  background: transparent !important;
-  box-shadow: none !important;
-}
-
-.reading-plan-table__action-btn:hover {
-  background: color-mix(in srgb, var(--mat-sys-on-surface) 12%, transparent) !important;
-}
-
-/*
- * El glifo del icono "send" no está centrado en su caja (a diferencia de "edit"/"delete"),
- * por lo que necesita un pequeño ajuste manual para quedar centrado en el botón circular.
- */
-.reading-plan-table__action-btn--send mat-icon {
-  transform: translate(1px, 1px);
 }
 
 .reading-plan-table__menu-btn {

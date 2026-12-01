@@ -13,6 +13,7 @@ import { map } from 'rxjs';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { DAILY_PROGRESS_START_DATE } from '@shared/constants';
 import { AuthService } from '../../../services/auth.service';
 import { ReadingProgressService } from '../../../services/reading-progress.service';
 
@@ -35,7 +36,10 @@ export interface HeatmapSummary {
   longestStreak: number;
   /** Mes con más páginas leídas; `date` es el día 1 de ese mes (yyyy-MM-dd). */
   bestMonth: { date: string; pages: number } | null;
-  /** Media de páginas por día con lectura (0 si no hay ninguno). */
+  /**
+   * Media de páginas por día con lectura (0 si no hay ninguno). Solo cuenta los días a partir de
+   * `DAILY_PROGRESS_START_DATE`, cuando los registros pasan a ser realmente diarios.
+   */
   pagesPerReadingDay: number;
   /** Páginas leídas en el mes en curso; `date` es el día 1 de ese mes (yyyy-MM-dd). */
   thisMonth: { date: string; pages: number };
@@ -289,14 +293,18 @@ export class ReadingHeatmap {
 
   /**
    * Días con lectura, racha más larga, mes con más páginas, media por día y páginas del mes en
-   * curso, a partir de los días reales del rango anual.
+   * curso, a partir de los días reales del rango anual. La media por día solo tiene en cuenta
+   * los días a partir de `DAILY_PROGRESS_START_DATE` (antes los registros no eran diarios); el
+   * resto de cifras usan todo el año.
    */
   private _buildSummary(days: HeatmapDay[], today: Date): HeatmapSummary {
     let readingDays = 0;
     let totalDays = 0;
     let longestStreak = 0;
     let run = 0;
-    let pagesOnReadingDays = 0;
+    // Solo días con lectura desde DAILY_PROGRESS_START_DATE: base de la media por día.
+    let dailyReadingDays = 0;
+    let pagesOnDailyReadingDays = 0;
     const pagesByMonth = new Map<string, number>();
 
     for (const day of days) {
@@ -307,7 +315,11 @@ export class ReadingHeatmap {
         readingDays++;
         run++;
         longestStreak = Math.max(longestStreak, run);
-        pagesOnReadingDays += day.count;
+
+        if (day.date >= DAILY_PROGRESS_START_DATE) {
+          dailyReadingDays++;
+          pagesOnDailyReadingDays += day.count;
+        }
 
         const monthKey = day.date.slice(0, 7); // yyyy-MM
         pagesByMonth.set(monthKey, (pagesByMonth.get(monthKey) ?? 0) + day.count);
@@ -323,7 +335,8 @@ export class ReadingHeatmap {
       }
     }
 
-    const pagesPerReadingDay = readingDays > 0 ? pagesOnReadingDays / readingDays : 0;
+    const pagesPerReadingDay =
+      dailyReadingDays > 0 ? pagesOnDailyReadingDays / dailyReadingDays : 0;
 
     // El mes en curso siempre cabe entero en el rango anual; sin lecturas este mes son 0.
     const currentMonthKey = this._toDateString(today).slice(0, 7);
