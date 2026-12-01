@@ -63,6 +63,10 @@ export class FanficDataDisplay {
   public readonly markFinished = output<Fanfic>();
   /** Se emite cuando el usuario elige marcar/desmarcar como favorito en el menú contextual. */
   public readonly toggleFavorite = output<Fanfic>();
+  /** Se emite cuando el usuario elige "Enviar a plan de lectura" en el menú contextual. */
+  public readonly sendToPlan = output<Fanfic>();
+  /** Se emite cuando el usuario elige "Enviar a lecturas anuales" en el menú contextual. */
+  public readonly sendToYearly = output<Fanfic>();
 
   protected readonly MODE = MODE;
   protected readonly READING_STATUS = READING_STATUS;

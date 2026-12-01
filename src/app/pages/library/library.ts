@@ -33,6 +33,10 @@ import { AuthorService } from '../../services/author.service';
 import { BookSerieService } from '../../services/book-serie.service';
 import { BookService } from '../../services/book.service';
 import { EditorialService } from '../../services/editorial.service';
+import {
+  LibraryToReadingService,
+  libraryItemSource,
+} from '../../services/library-to-reading.service';
 import { MangaService } from '../../services/manga.service';
 import { MangaVolumeService } from '../../services/manga-volume.service';
 import { Author, BookSerie, Editorial, Manga } from '@shared/models';
@@ -87,6 +91,7 @@ export class Library implements OnInit {
   private readonly _authorSrv = inject(AuthorService);
   private readonly _editorialSrv = inject(EditorialService);
   private readonly _bookSerieSrv = inject(BookSerieService);
+  private readonly _libraryToReading = inject(LibraryToReadingService);
   private readonly _dialog = inject(MatDialog);
 
   protected readonly loading = signal(true);
@@ -286,6 +291,22 @@ export class Library implements OnInit {
       this.error.set('No se ha podido actualizar el favorito. Inténtalo de nuevo.');
       console.error(err);
     }
+  }
+
+  // ---------- Enviar a plan de lectura / lecturas anuales (desde el menú contextual) ----------
+
+  protected async onSendToPlan(item: LibraryItem): Promise<void> {
+    if (!this.authService.isAdmin()) return;
+    await this._libraryToReading.sendToReadingPlan(libraryItemSource(item, this.filters().type));
+  }
+
+  /** Al enviar a Lecturas anuales el registro pasa a "leyendo", así que se recarga la lista. */
+  protected async onSendToYearly(item: LibraryItem): Promise<void> {
+    if (!this.authService.isAdmin()) return;
+    const sent = await this._libraryToReading.sendToYearlyReadings(
+      libraryItemSource(item, this.filters().type),
+    );
+    if (sent) await this._loadItems();
   }
 
   // ---------- Carga de datos ----------

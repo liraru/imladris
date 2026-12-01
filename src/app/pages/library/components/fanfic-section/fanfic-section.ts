@@ -13,6 +13,10 @@ import { MatIconModule } from '@angular/material/icon';
 import { FandomService } from '../../../../services/fandom.service';
 import { FanficService } from '../../../../services/fanfic.service';
 import { AuthService } from '../../../../services/auth.service';
+import {
+  LibraryToReadingService,
+  fanficSource,
+} from '../../../../services/library-to-reading.service';
 import { Fandom, Fanfic } from '@shared/models';
 import { FORM_MODE } from '../../constants/library-form.constants';
 import { DEFAULT_FANFIC_FILTERS, FanficFilters } from '../../models/fanfic-filters.model';
@@ -39,6 +43,7 @@ import { FanficSearch } from '../fanfic-search/fanfic-search';
 export class FanficSection implements OnInit {
   private readonly _fanficSrv = inject(FanficService);
   private readonly _fandomSrv = inject(FandomService);
+  private readonly _libraryToReading = inject(LibraryToReadingService);
   private readonly _dialog = inject(MatDialog);
   protected readonly authService = inject(AuthService);
 
@@ -140,6 +145,20 @@ export class FanficSection implements OnInit {
       this.error.set('No se ha podido marcar como finalizado. Inténtalo de nuevo.');
       console.error(err);
     }
+  }
+
+  // ---------- Enviar a plan de lectura / lecturas anuales (desde el menú contextual) ----------
+
+  protected async onSendToPlan(item: Fanfic): Promise<void> {
+    if (!this.authService.isAdmin()) return;
+    await this._libraryToReading.sendToReadingPlan(fanficSource(item));
+  }
+
+  /** Al enviar a Lecturas anuales el fanfic pasa a "leyendo", así que se recarga la lista. */
+  protected async onSendToYearly(item: Fanfic): Promise<void> {
+    if (!this.authService.isAdmin()) return;
+    const sent = await this._libraryToReading.sendToYearlyReadings(fanficSource(item));
+    if (sent) await this._loadFanfics();
   }
 
   private async _loadFandoms(): Promise<void> {

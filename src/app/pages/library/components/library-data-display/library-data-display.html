@@ -173,6 +173,14 @@
         <span>Marcar como leído</span>
       </button>
     }
+    <button mat-menu-item type="button" (click)="sendToPlan.emit(item)">
+      <mat-icon>playlist_add</mat-icon>
+      <span>Enviar a plan de lectura</span>
+    </button>
+    <button mat-menu-item type="button" (click)="sendToYearly.emit(item)">
+      <mat-icon>send</mat-icon>
+      <span>Enviar a lecturas anuales</span>
+    </button>
     <mat-divider></mat-divider>
     <button mat-menu-item type="button" (click)="deleteItem.emit(item)">
       <mat-icon>delete</mat-icon>

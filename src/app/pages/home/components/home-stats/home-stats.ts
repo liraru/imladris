@@ -11,9 +11,13 @@ import {
 import { NgTemplateOutlet, formatDate, formatNumber } from '@angular/common';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { DAILY_PROGRESS_START_DATE } from '@shared/constants';
 import { YearlyReading } from '@shared/models';
 import { AuthService } from '../../../../services/auth.service';
-import { ReadingProgressService } from '../../../../services/reading-progress.service';
+import {
+  ReadingProgressService,
+  type ReadingPagesOnDate,
+} from '../../../../services/reading-progress.service';
 import { HeatmapSummary } from '../../models/heatmap-summary.model';
 import { HOME_ITEM_TYPE, HomeItem } from '../../models/home-item.model';
 import { toDateString } from '../../utils/date.utils';
@@ -54,8 +58,10 @@ function currentStreak(pagesByDay: Record<string, number>, today: Date): number 
 }
 
 /**
- * Día con más páginas leídas. Si hay empate, el primero (el más antiguo). `excludeDate` permite
- * ignorar un día concreto (hoy, para los invitados, que no ven las páginas de hoy).
+ * Día con más páginas leídas. Solo cuenta los días a partir de `DAILY_PROGRESS_START_DATE`
+ * (antes los registros no eran diarios). Si hay empate, el primero (el más antiguo).
+ * `excludeDate` permite ignorar un día concreto (hoy, para los invitados, que no ven las
+ * páginas de hoy).
  */
 function bestDay(
   pagesByDay: Record<string, number>,
@@ -63,7 +69,7 @@ function bestDay(
 ): { date: string; pages: number } | null {
   let best: { date: string; pages: number } | null = null;
   for (const date of Object.keys(pagesByDay).sort()) {
-    if (date === excludeDate) continue;
+    if (date < DAILY_PROGRESS_START_DATE || date === excludeDate) continue;
     const pages = pagesByDay[date];
     if (pages > 0 && (!best || pages > best.pages)) best = { date, pages };
   }
@@ -99,6 +105,9 @@ export class HomeStats {
   protected readonly statsExpanded = signal(false);
 
   private readonly _activity = signal<YearActivity | null>(null);
+
+  /** Obras leídas hoy con las páginas de cada una (tooltip de "Leídas hoy"). */
+  private readonly _todayReadings = signal<ReadingPagesOnDate[]>([]);
 
   /** Autor con más lecturas finalizadas. */
   private readonly _topAuthor = computed(() => {
@@ -137,6 +146,14 @@ export class HomeStats {
 
     // Páginas leídas hoy: solo se muestran al usuario logado (ver `stats` y `mobilePrimaryStats`).
     const pagesToday = activity ? (activity.pagesByDay[activity.today] ?? 0) : 0;
+    // Una obra por línea: "Título: N págs.". Sin lecturas hoy no hay tooltip.
+    const todayTooltip =
+      this._todayReadings()
+        .map(
+          (reading) =>
+            `${reading.title}: ${this._format(reading.pages)} ${reading.pages === 1 ? 'pág.' : 'págs.'}`,
+        )
+        .join('\n') || undefined;
     // Los invitados no ven las páginas de hoy: se ignora el día de hoy al buscar el mejor día.
     const best = activity ? bestDay(activity.pagesByDay, isAdmin ? null : activity.today) : null;
 
@@ -157,6 +174,7 @@ export class HomeStats {
         value: activity
           ? `${this._format(pagesToday)} ${pagesToday === 1 ? 'pág.' : 'págs.'}`
           : NO_VALUE,
+        tooltip: activity ? todayTooltip : undefined,
       },
       streak: {
         icon: 'local_fire_department',
@@ -314,13 +332,24 @@ export class HomeStats {
       today.setHours(0, 0, 0, 0);
       // Mismo rango que el mapa de calor en escritorio: desde mañana del año pasado hasta hoy.
       const start = new Date(today.getFullYear() - 1, today.getMonth(), today.getDate() + 1);
+      const todayKey = toDateString(today);
 
-      const pagesByDay = await this._readingProgressSrv.getPagesByDay(toDateString(start));
+      const [pagesByDay, todayReadings] = await Promise.all([
+        this._readingProgressSrv.getPagesByDay(toDateString(start)),
+        // El desglose por obra solo alimenta el tooltip de "Leídas hoy": si falla, el resto de
+        // cifras se siguen mostrando.
+        this._readingProgressSrv.getReadingsOnDate(todayKey).catch((err) => {
+          console.error(err);
+          return [] as ReadingPagesOnDate[];
+        }),
+      ]);
+
       const pagesYear = Object.values(pagesByDay).reduce((sum, n) => sum + n, 0);
+      this._todayReadings.set(todayReadings);
       this._activity.set({
         pagesYear,
         streak: currentStreak(pagesByDay, today),
-        today: toDateString(today),
+        today: todayKey,
         pagesByDay,
       });
     } catch (err) {
