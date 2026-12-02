@@ -1,0 +1,106 @@
+<div class="home__section-header">
+  <h2>Cronología de lecturas</h2>
+  <a class="home__section-link" routerLink="/{{ ROUTES.YEARLY_READINGS }}">Ver lecturas anuales</a>
+</div>
+
+<div class="timeline">
+  <div
+    #viewport
+    class="timeline__viewport"
+    [class.timeline__viewport--dragging]="dragging()"
+    role="region"
+    aria-label="Cronología de lecturas"
+    tabindex="0"
+    (pointerdown)="onPointerDown($event)"
+    (pointermove)="onPointerMove($event)"
+    (pointerup)="endDrag()"
+    (pointercancel)="endDrag()"
+  >
+    @if (model().bars.length === 0) {
+      <p class="home__empty timeline__empty">
+        Todavía no hay lecturas con fecha de inicio y de fin para mostrar.
+      </p>
+    } @else {
+      <div
+        class="timeline__canvas"
+        [style.width.px]="canvasWidth()"
+        [style.--day-w]="dayWidth() + 'px'"
+      >
+        <!-- Meses: la etiqueta se queda pegada al borde izquierdo mientras el mes está a la vista. -->
+        <div class="timeline__months" aria-hidden="true">
+          @for (month of model().months; track month.startIdx) {
+            <div
+              class="timeline__month"
+              [style.left.px]="month.startIdx * dayWidth()"
+              [style.width.px]="month.days * dayWidth()"
+            >
+              <span class="timeline__month-label">{{ month.label }}</span>
+            </div>
+          }
+        </div>
+
+        <!-- Días -->
+        <div class="timeline__days" aria-hidden="true">
+          @for (day of model().days; track $index) {
+            <div class="timeline__day" [class.timeline__day--today]="day.isToday">
+              <span class="timeline__weekday">{{ day.weekday }}</span>
+              <span class="timeline__day-number">{{ day.day }}</span>
+            </div>
+          }
+        </div>
+
+        <!-- Barras -->
+        <div class="timeline__body" role="list" [style.height.px]="bodyHeight()">
+          @for (month of model().months; track month.startIdx) {
+            @if (month.startIdx > 0) {
+              <div
+                class="timeline__month-line"
+                aria-hidden="true"
+                [style.left.px]="month.startIdx * dayWidth()"
+              ></div>
+            }
+          }
+
+          <div
+            class="timeline__today-line"
+            aria-hidden="true"
+            [style.left.px]="(model().todayIdx + 0.5) * dayWidth()"
+          ></div>
+
+          @for (bar of model().bars; track bar.id) {
+            @let color = colorOf(bar);
+            <div
+              class="timeline__bar"
+              [class.timeline__bar--compact]="isCompact(bar)"
+              [class.timeline__bar--has-cover]="!!bar.coverUrl"
+              role="listitem"
+              [attr.aria-label]="bar.label"
+              [appCoverPreview]="bar.coverUrl"
+              [coverPreviewAlt]="'Portada de ' + bar.title"
+              [style.left.px]="barLeft(bar)"
+              [style.top.px]="barTop(bar)"
+              [style.width.px]="barWidth(bar)"
+              [style.height.px]="BAR_HEIGHT"
+              [style.--bar-bg]="color?.background"
+              [style.--bar-fg]="color?.foreground"
+            >
+              <div class="timeline__cover">
+                @if (bar.coverUrl) {
+                  <img [src]="bar.coverUrl" alt="" loading="lazy" draggable="false" />
+                } @else {
+                  <mat-icon aria-hidden="true">menu_book</mat-icon>
+                }
+              </div>
+              @if (!isCompact(bar)) {
+                <div class="timeline__text">
+                  <span class="timeline__title">{{ bar.title }}</span>
+                  <span class="timeline__author">{{ bar.authors }}</span>
+                </div>
+              }
+            </div>
+          }
+        </div>
+      </div>
+    }
+  </div>
+</div>
