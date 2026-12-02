@@ -2,8 +2,9 @@ import { DOCUMENT } from '@angular/common';
 import { Directive, inject, input, OnDestroy } from '@angular/core';
 
 /**
- * Muestra la portada ampliada (overlay a pantalla completa) mientras el ratón está sobre la
- * imagen en la que se aplica. Mismo comportamiento visual que la previsualización de Plan de
+ * Muestra la portada ampliada (overlay a pantalla completa) mientras el ratón está sobre el
+ * elemento en el que se aplica (una miniatura `<img>` o un contenedor entero, como las barras de
+ * la línea de tiempo de la home). Mismo comportamiento visual que la previsualización de Plan de
  * lectura. El overlay se añade a <body> y sus estilos son globales (`.cover-hover-preview`,
  * definidos en `src/styles/_library-card.scss`).
  *
@@ -13,7 +14,7 @@ import { Directive, inject, input, OnDestroy } from '@angular/core';
  * Uso: <img [src]="url" [appCoverPreview]="url" [coverPreviewAlt]="'Portada de ' + title" />
  */
 @Directive({
-  selector: 'img[appCoverPreview]',
+  selector: '[appCoverPreview]',
   host: {
     '(mouseenter)': 'show()',
     '(mouseleave)': 'hide()',

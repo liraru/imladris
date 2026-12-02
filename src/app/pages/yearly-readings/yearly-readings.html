@@ -7,44 +7,48 @@
 
     <div class="page-header__actions">
       @if (authService.isAdmin()) {
+        <div class="actions-row">
+          <button
+            mat-icon-button
+            type="button"
+            class="download-btn"
+            [disabled]="capturing() || readings().length === 0"
+            matTooltip="Descargar imagen del año"
+            (click)="downloadYearImage()"
+          >
+            @if (capturing()) {
+              <mat-spinner diameter="20" />
+            } @else {
+              <mat-icon>download</mat-icon>
+            }
+          </button>
+
+          <button mat-flat-button color="primary" class="add-btn" (click)="openCreateModal()">
+            <mat-icon>add</mat-icon>
+            Añadir lectura
+          </button>
+        </div>
+      }
+
+      <div class="actions-row">
         <button
           mat-icon-button
           type="button"
-          class="download-btn"
-          [disabled]="capturing() || readings().length === 0"
-          matTooltip="Descargar imagen del año"
-          (click)="downloadYearImage()"
+          class="sort-btn"
+          [disabled]="readings().length < 2"
+          [matTooltip]="sortTooltip()"
+          [attr.aria-label]="sortTooltip()"
+          (click)="toggleSort()"
         >
-          @if (capturing()) {
-            <mat-spinner diameter="20" />
-          } @else {
-            <mat-icon>download</mat-icon>
-          }
+          <mat-icon>{{ sortDirection() === 'asc' ? 'arrow_downward' : 'arrow_upward' }}</mat-icon>
         </button>
 
-        <button mat-flat-button color="primary" class="add-btn" (click)="openCreateModal()">
-          <mat-icon>add</mat-icon>
-          Añadir lectura
-        </button>
-      }
-
-      <button
-        mat-icon-button
-        type="button"
-        class="sort-btn"
-        [disabled]="readings().length < 2"
-        [matTooltip]="sortTooltip()"
-        [attr.aria-label]="sortTooltip()"
-        (click)="toggleSort()"
-      >
-        <mat-icon>{{ sortDirection() === 'asc' ? 'arrow_downward' : 'arrow_upward' }}</mat-icon>
-      </button>
-
-      <app-yearly-readings-search
-        [years]="availableYears()"
-        [selectedYear]="selectedYear()"
-        (yearChange)="onYearChange($event)"
-      />
+        <app-yearly-readings-search
+          [years]="availableYears()"
+          [selectedYear]="selectedYear()"
+          (yearChange)="onYearChange($event)"
+        />
+      </div>
     </div>
   </header>
 

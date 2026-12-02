@@ -8,6 +8,15 @@
   display: block;
 }
 
+/*
+ * Filas de controles de la cabecera. En escritorio no generan caja propia (`display: contents`),
+ * de modo que los botones siguen en una sola línea dentro de `.page-header__actions`.
+ * En móvil (≤575px) pasan a ser dos filas alineadas a la derecha.
+ */
+.actions-row {
+  display: contents;
+}
+
 .add-btn mat-icon {
   margin-right: 0.25rem;
 }
@@ -199,8 +208,23 @@
     align-items: stretch;
   }
 
-  .header-actions {
-    justify-content: space-between;
+  /*
+   * Dos filas alineadas a la derecha: (descargar + añadir) y (ordenar + año).
+   * El gap es generoso porque la etiqueta "Año" del campo outline sobresale por encima del borde.
+   */
+  .page-header__actions {
+    flex-direction: column;
+    align-items: flex-end;
+    justify-content: flex-start;
+    gap: 1.5rem;
+  }
+
+  .actions-row {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 1rem;
+    max-width: 100%;
   }
 
   .shelf {
