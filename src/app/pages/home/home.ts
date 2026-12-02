@@ -3,8 +3,10 @@ import {
   Component,
   OnInit,
   computed,
+  effect,
   inject,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { BreakpointObserver } from '@angular/cdk/layout';
@@ -13,6 +15,7 @@ import { map } from 'rxjs';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { YearlyReading } from '@shared/models';
+import { AuthService } from '../../services/auth.service';
 import { BookService } from '../../services/book.service';
 import { MangaVolumeService } from '../../services/manga-volume.service';
 import { YearlyReadingService } from '../../services/yearly-reading.service';
@@ -64,6 +67,7 @@ export class Home implements OnInit {
   private readonly _mangaVolumeSrv = inject(MangaVolumeService);
   private readonly _yearlyReadingSrv = inject(YearlyReadingService);
   private readonly _readingProgressSrv = inject(ReadingProgressService);
+  private readonly _authService = inject(AuthService);
 
   protected readonly loading = signal(true);
   protected readonly error = signal<string | null>(null);
@@ -124,7 +128,10 @@ export class Home implements OnInit {
       .sort((a, b) => b.id - a.id),
   );
 
-  /** Último porcentaje de avance registrado para cada lectura en curso, por id. */
+  /**
+   * Último porcentaje de avance registrado para cada lectura en curso, por id. Los invitados no
+   * ven los avances de hoy: para ellos es el último porcentaje anterior a hoy.
+   */
   protected readonly progressByReadingId = signal<Record<number, number>>({});
 
   /** Páginas leídas hoy en cada lectura en curso, por id (las que no tienen avances hoy no aparecen). */
@@ -132,6 +139,21 @@ export class Home implements OnInit {
 
   /** Libros y tomos de manga de la biblioteca. */
   protected readonly additions = signal<HomeItem[]>([]);
+
+  constructor() {
+    // Al iniciar o cerrar sesión cambia lo que se puede ver del día de hoy: se recalcula el
+    // porcentaje de las lecturas en curso. La primera ejecución se omite porque ya la cubre la
+    // carga inicial (`ngOnInit`).
+    let firstRun = true;
+    effect(() => {
+      this._authService.isAdmin();
+      if (firstRun) {
+        firstRun = false;
+        return;
+      }
+      untracked(() => void this._refreshProgress());
+    });
+  }
 
   ngOnInit(): void {
     this._loadData();
@@ -167,10 +189,20 @@ export class Home implements OnInit {
     }
   }
 
+  /** Recarga solo el avance de las lecturas en curso (p. ej. al cambiar de sesión). */
+  private async _refreshProgress(): Promise<void> {
+    try {
+      await this._loadProgress();
+    } catch (err) {
+      console.error(err);
+    }
+  }
+
   /**
    * Último porcentaje de avance de cada lectura en curso (barra de progreso de su tarjeta) y
    * páginas leídas hoy en cada una. Se piden juntos y en paralelo (una consulta cada uno para
    * todas las lecturas), de modo que la tarjeta se pinta completa de una vez y no "salta".
+   * Los invitados no ven el avance de hoy, así que para ellos el porcentaje ignora hoy.
    */
   private async _loadProgress(): Promise<void> {
     const ids = this.readingNow().map((r) => r.id);
@@ -180,8 +212,9 @@ export class Home implements OnInit {
       return;
     }
 
+    const excludeToday = !this._authService.isAdmin();
     const [percentages, pagesToday] = await Promise.all([
-      this._readingProgressSrv.getLatestPercentages(ids),
+      this._readingProgressSrv.getLatestPercentages(ids, { excludeToday }),
       this._readingProgressSrv.getPagesOnDateByReading(ids, toDateString(new Date())),
     ]);
     this.progressByReadingId.set(percentages);

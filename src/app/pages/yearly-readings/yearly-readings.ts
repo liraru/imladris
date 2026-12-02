@@ -2,10 +2,12 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
   ElementRef,
   inject,
   OnInit,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { DatePipe, DOCUMENT } from '@angular/common';
@@ -33,6 +35,7 @@ import {
   ReadingProgressHistoryModalData,
 } from './components/reading-progress-history-modal/reading-progress-history-modal';
 import { AuthService } from '../../services/auth.service';
+import { DialogService } from '../../services/dialog.service';
 import { LibraryLookupService } from '../../services/library-lookup.service';
 import { YearlyReadingService } from '../../services/yearly-reading.service';
 import { ReadingProgressService } from '../../services/reading-progress.service';
@@ -64,6 +67,12 @@ const MAX_CANVAS_SIDE = 8_192;
 /** Tiempo que se mantiene viva la URL del blob tras lanzar la descarga (revocarla antes la cancela en móvil). */
 const BLOB_URL_LIFETIME_MS = 60_000;
 
+/**
+ * Sentido del orden de las lecturas del año. 'asc' es el orden base de la página (de más antiguo
+ * a más reciente) y 'desc' su inverso exacto.
+ */
+type SortDirection = 'asc' | 'desc';
+
 @Component({
   imports: [
     YearlyReadingsSearch,
@@ -87,17 +96,42 @@ export class YearlyReadings implements OnInit {
   private readonly _readingProgressSrv = inject(ReadingProgressService);
   private readonly _libraryLookup = inject(LibraryLookupService);
   private readonly _dialog = inject(MatDialog);
+  private readonly _dialogs = inject(DialogService);
   private readonly _snackBar = inject(MatSnackBar);
   private readonly _document = inject(DOCUMENT);
 
   protected readonly authService = inject(AuthService);
 
   protected readonly selectedYear = signal<number>(new Date().getFullYear());
+
+  /** Lecturas del año en el orden base del servicio (de más antiguo a más reciente). */
   protected readonly readings = signal<YearlyReading[]>([]);
   protected readonly availableYears = signal<number[]>([]);
   protected readonly loading = signal<boolean>(true);
 
-  /** Último porcentaje de avance registrado para cada lectura del año visible, por id. */
+  /** Sentido del orden con el que se muestran las lecturas. Por defecto, el orden base. */
+  protected readonly sortDirection = signal<SortDirection>('asc');
+
+  /**
+   * Lecturas tal como se pintan. 'asc' es el orden base; 'desc' es su inverso exacto (primero las
+   * lecturas en curso y después las finalizadas de la más reciente a la más antigua).
+   */
+  protected readonly sortedReadings = computed(() => {
+    const readings = this.readings();
+    return this.sortDirection() === 'asc' ? readings : [...readings].reverse();
+  });
+
+  /** Tooltip del botón de orden: indica el orden actual y que se puede invertir. */
+  protected readonly sortTooltip = computed(() =>
+    this.sortDirection() === 'asc'
+      ? 'Orden: del más antiguo al más reciente. Pulsa para invertirlo.'
+      : 'Orden: del más reciente al más antiguo. Pulsa para invertirlo.',
+  );
+
+  /**
+   * Último porcentaje de avance registrado para cada lectura del año visible, por id. Los
+   * invitados no ven los avances de hoy: para ellos es el último porcentaje anterior a hoy.
+   */
   protected readonly progressByReadingId = signal<Record<number, number>>({});
 
   protected readonly captureArea = viewChild<ElementRef<HTMLElement>>('captureArea');
@@ -108,6 +142,21 @@ export class YearlyReadings implements OnInit {
     this.readings().reduce((sum, r) => sum + (r.pages ?? 0), 0),
   );
 
+  constructor() {
+    // Al iniciar o cerrar sesión cambia lo que se puede ver del día de hoy: se recalcula el
+    // porcentaje de las lecturas visibles. La primera ejecución se omite porque ya la cubre la
+    // carga inicial (`ngOnInit`).
+    let firstRun = true;
+    effect(() => {
+      this.authService.isAdmin();
+      if (firstRun) {
+        firstRun = false;
+        return;
+      }
+      untracked(() => void this._refreshProgress());
+    });
+  }
+
   async ngOnInit(): Promise<void> {
     await this.loadAvailableYears();
     await this.loadReadings(this.selectedYear());
@@ -117,6 +166,11 @@ export class YearlyReadings implements OnInit {
     if (year === this.selectedYear()) return;
     this.selectedYear.set(year);
     await this.loadReadings(year);
+  }
+
+  /** Invierte el orden de las lecturas (de más antiguo a más reciente y viceversa). */
+  protected toggleSort(): void {
+    this.sortDirection.update((direction) => (direction === 'asc' ? 'desc' : 'asc'));
   }
 
   protected async openCreateModal(): Promise<void> {
@@ -207,7 +261,15 @@ export class YearlyReadings implements OnInit {
 
   protected async deleteReading(reading: YearlyReading): Promise<void> {
     if (!this.authService.isAdmin()) return;
-    if (!confirm(`¿Eliminar "${reading.title}" del historial?`)) return;
+
+    const confirmed = await this._dialogs.confirm({
+      title: 'Eliminar lectura',
+      message: `¿Eliminar "${reading.title}" del historial?`,
+      confirmText: 'Eliminar',
+      confirmColor: 'secondary',
+    });
+    if (!confirmed) return;
+
     await this._service.remove(reading.id);
     await this.loadReadings(this.selectedYear());
   }
@@ -372,6 +434,15 @@ export class YearlyReadings implements OnInit {
     }
   }
 
+  /** Recarga solo el avance de las lecturas visibles (p. ej. al cambiar de sesión). */
+  private async _refreshProgress(): Promise<void> {
+    try {
+      await this._loadProgress();
+    } catch (err) {
+      console.error(err);
+    }
+  }
+
   private async loadAvailableYears(): Promise<void> {
     const all = await this._service.getAll();
     const years = Array.from(new Set(all.map((r) => r.year))).sort((a, b) => b - a);
@@ -383,11 +454,18 @@ export class YearlyReadings implements OnInit {
     }
   }
 
-  /** Último porcentaje de avance de cada lectura del año visible, para la barra de progreso. */
+  /**
+   * Último porcentaje de avance de cada lectura del año visible, para la barra de progreso.
+   * Los invitados no ven el avance de hoy, así que para ellos el porcentaje ignora hoy.
+   */
   private async _loadProgress(): Promise<void> {
     const ids = this.readings().map((r) => r.id);
     this.progressByReadingId.set(
-      ids.length ? await this._readingProgressSrv.getLatestPercentages(ids) : {},
+      ids.length
+        ? await this._readingProgressSrv.getLatestPercentages(ids, {
+            excludeToday: !this.authService.isAdmin(),
+          })
+        : {},
     );
   }
 }

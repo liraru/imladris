@@ -21,6 +21,7 @@ import { firstValueFrom } from 'rxjs';
 
 import { ReadingProgress, YearlyReading } from '@shared/models';
 import { AuthService } from '../../../../services/auth.service';
+import { DialogService } from '../../../../services/dialog.service';
 import { ReadingProgressService } from '../../../../services/reading-progress.service';
 import { YearlyReadingService } from '../../../../services/yearly-reading.service';
 import { ThousandsPipe } from '../../../../shared/pipes/thousands.pipe';
@@ -62,6 +63,7 @@ function todayString(): string {
 export class ReadingProgressHistoryModal implements OnInit {
   private readonly _dialogRef = inject(MatDialogRef<ReadingProgressHistoryModal>);
   private readonly _dialog = inject(MatDialog);
+  private readonly _dialogs = inject(DialogService);
   private readonly _service = inject(ReadingProgressService);
   private readonly _yearlyReadingSrv = inject(YearlyReadingService);
   protected readonly data = inject<ReadingProgressHistoryModalData>(MAT_DIALOG_DATA);
@@ -164,7 +166,15 @@ export class ReadingProgressHistoryModal implements OnInit {
 
   protected async deleteRecord(record: ReadingProgress): Promise<void> {
     if (!this.canWrite()) return;
-    if (!confirm('¿Eliminar este registro de avance?')) return;
+
+    const confirmed = await this._dialogs.confirm({
+      title: 'Eliminar avance',
+      message: '¿Eliminar este registro de avance?',
+      confirmText: 'Eliminar',
+      confirmColor: 'secondary',
+    });
+    if (!confirmed) return;
+
     await this._service.remove(record.id);
     await this._loadRecords();
   }

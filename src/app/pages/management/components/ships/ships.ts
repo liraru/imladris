@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@ang
 import { MatDialog } from '@angular/material/dialog';
 import { firstValueFrom } from 'rxjs';
 
+import { DialogService } from '../../../../services/dialog.service';
 import { ShipService } from '../../../../services/ship.service';
 import { Ship } from '@shared/models';
 import { MasterDataTable } from '../master-data-table/master-data-table';
@@ -19,6 +20,7 @@ import { FORM_MODE } from '../../constants/management-form.constants';
 export class Ships implements OnInit {
   private readonly _service = inject(ShipService);
   private readonly _dialog = inject(MatDialog);
+  private readonly _dialogs = inject(DialogService);
 
   protected readonly items = signal<Ship[]>([]);
   protected readonly usedIds = signal<Set<number>>(new Set());
@@ -84,14 +86,24 @@ export class Ships implements OnInit {
 
   protected async remove(ship: Ship): Promise<void> {
     if (this.usedIds().has(ship.id)) return;
+
     const label = ship.characters.join(' / ');
-    if (!confirm(`¿Eliminar el ship "${label}"? Esta acción no se puede deshacer.`)) return;
+    const confirmed = await this._dialogs.confirm({
+      title: 'Eliminar ship',
+      message: `¿Eliminar el ship "${label}"? Esta acción no se puede deshacer.`,
+      confirmText: 'Eliminar',
+      confirmColor: 'secondary',
+    });
+    if (!confirmed) return;
 
     try {
       const usedIds = await this._service.getUsedIds();
       if (usedIds.has(ship.id)) {
         this.usedIds.set(usedIds);
-        alert('Este ship se ha empezado a usar en otro registro y ya no se puede eliminar.');
+        await this._dialogs.alert({
+          title: 'No se puede eliminar',
+          message: 'Este ship se ha empezado a usar en otro registro y ya no se puede eliminar.',
+        });
         return;
       }
       await this._service.remove(ship.id);

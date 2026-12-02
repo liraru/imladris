@@ -14,12 +14,30 @@ function toReadingProgress(row: ReadingProgressRow): ReadingProgress {
   };
 }
 
+/** yyyy-MM-dd de hoy, en hora local (sin el desfase UTC de `toISOString()`). */
+function todayString(): string {
+  const today = new Date();
+  const y = today.getFullYear();
+  const m = String(today.getMonth() + 1).padStart(2, '0');
+  const d = String(today.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
 export interface ReadingProgressInput {
   readingId: number;
   recordDate: string;
   /** Solo uno de los dos debe llegar informado: el otro se calcula a partir de `totalPages`. */
   page?: number;
   percentage?: number;
+}
+
+/** Opciones de `getLatestPercentages`. */
+export interface LatestPercentagesOptions {
+  /**
+   * Ignora los avances registrados hoy: el porcentaje es el del último registro anterior a hoy.
+   * Lo usan los invitados, que no ven los valores del día actual.
+   */
+  excludeToday?: boolean;
 }
 
 /** Páginas leídas en una fecha concreta en una obra (lectura) determinada. */
@@ -58,13 +76,20 @@ export class ReadingProgressService {
    * `record_date` más reciente y, a igualdad de fecha, `id` más alto). Se resuelve con
    * una única consulta en vez de N, ya que Supabase no da "último por grupo" sin una
    * función RPC dedicada; a esta escala de datos el filtrado en cliente es suficiente.
+   *
+   * Con `excludeToday` se descartan los registros de hoy (y posteriores), de modo que una lectura
+   * sin avances anteriores a hoy no aparece en el resultado (equivale a 0 %).
    */
-  async getLatestPercentages(readingIds: number[]): Promise<Record<number, number>> {
+  async getLatestPercentages(
+    readingIds: number[],
+    options: LatestPercentagesOptions = {},
+  ): Promise<Record<number, number>> {
     if (readingIds.length === 0) return {};
-    const { data, error } = await this.supabase
-      .from(this.table)
-      .select('*')
-      .in('reading_id', readingIds)
+
+    let query = this.supabase.from(this.table).select('*').in('reading_id', readingIds);
+    if (options.excludeToday) query = query.lt('record_date', todayString());
+
+    const { data, error } = await query
       .order('record_date', { ascending: true })
       .order('id', { ascending: true });
     if (error) throw error;

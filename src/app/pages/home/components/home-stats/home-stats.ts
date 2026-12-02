@@ -146,14 +146,14 @@ export class HomeStats {
 
     // Páginas leídas hoy: solo se muestran al usuario logado (ver `stats` y `mobilePrimaryStats`).
     const pagesToday = activity ? (activity.pagesByDay[activity.today] ?? 0) : 0;
-    // Una obra por línea: "Título: N págs.". Sin lecturas hoy no hay tooltip.
+    // Una obra por línea: "Título: N págs.". Con más de una obra diferente es una lista con
+    // viñetas; con una sola, una línea sin viñeta. Sin lecturas hoy no hay tooltip.
+    const todayLines = this._todayReadings().map(
+      (reading) =>
+        `${reading.title}: ${this._format(reading.pages)} ${reading.pages === 1 ? 'pág.' : 'págs.'}`,
+    );
     const todayTooltip =
-      this._todayReadings()
-        .map(
-          (reading) =>
-            `${reading.title}: ${this._format(reading.pages)} ${reading.pages === 1 ? 'pág.' : 'págs.'}`,
-        )
-        .join('\n') || undefined;
+      todayLines.length > 1 ? todayLines.map((line) => `• ${line}`).join('\n') : todayLines[0];
     // Los invitados no ven las páginas de hoy: se ignora el día de hoy al buscar el mejor día.
     const best = activity ? bestDay(activity.pagesByDay, isAdmin ? null : activity.today) : null;
 

@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@ang
 import { MatDialog } from '@angular/material/dialog';
 import { firstValueFrom } from 'rxjs';
 
+import { DialogService } from '../../../../services/dialog.service';
 import { MangaService } from '../../../../services/manga.service';
 import { Manga } from '@shared/models';
 import { DEMOGRAPHIC_LABELS, GENRE_LABELS } from '../../../../shared/constants/categories.constant';
@@ -20,6 +21,7 @@ import { FORM_MODE } from '../../constants/management-form.constants';
 export class Mangas implements OnInit {
   private readonly _service = inject(MangaService);
   private readonly _dialog = inject(MatDialog);
+  private readonly _dialogs = inject(DialogService);
 
   protected readonly items = signal<Manga[]>([]);
   protected readonly usedIds = signal<Set<number>>(new Set());
@@ -97,13 +99,23 @@ export class Mangas implements OnInit {
 
   protected async remove(manga: Manga): Promise<void> {
     if (this.usedIds().has(manga.id)) return;
-    if (!confirm(`¿Eliminar "${manga.title}"? Esta acción no se puede deshacer.`)) return;
+
+    const confirmed = await this._dialogs.confirm({
+      title: 'Eliminar manga',
+      message: `¿Eliminar "${manga.title}"? Esta acción no se puede deshacer.`,
+      confirmText: 'Eliminar',
+      confirmColor: 'secondary',
+    });
+    if (!confirmed) return;
 
     try {
       const usedIds = await this._service.getUsedIds();
       if (usedIds.has(manga.id)) {
         this.usedIds.set(usedIds);
-        alert('Este manga se ha empezado a usar en otro registro y ya no se puede eliminar.');
+        await this._dialogs.alert({
+          title: 'No se puede eliminar',
+          message: 'Este manga se ha empezado a usar en otro registro y ya no se puede eliminar.',
+        });
         return;
       }
       await this._service.remove(manga.id);

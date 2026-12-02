@@ -28,6 +28,18 @@
         </button>
       }
 
+      <button
+        mat-icon-button
+        type="button"
+        class="sort-btn"
+        [disabled]="readings().length < 2"
+        [matTooltip]="sortTooltip()"
+        [attr.aria-label]="sortTooltip()"
+        (click)="toggleSort()"
+      >
+        <mat-icon>{{ sortDirection() === 'asc' ? 'arrow_downward' : 'arrow_upward' }}</mat-icon>
+      </button>
+
       <app-yearly-readings-search
         [years]="availableYears()"
         [selectedYear]="selectedYear()"
@@ -59,7 +71,7 @@
       </div>
 
       <div class="shelf">
-        @for (reading of readings(); track reading.id) {
+        @for (reading of sortedReadings(); track reading.id) {
           <article class="book" (click)="openDetailModal(reading)">
             <div class="cover">
               @if (!reading.endDate) {
