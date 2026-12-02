@@ -22,6 +22,7 @@ import {
   SendToYearlyReadingModal,
   SendToYearlyReadingModalData,
 } from './components/send-to-yearly-reading-modal/send-to-yearly-reading-modal';
+import { DialogService } from '../../services/dialog.service';
 import { LibraryLookupService } from '../../services/library-lookup.service';
 import { ReadingPlanService } from '../../services/reading-plan.service';
 import { ReadingPlanItem } from '@shared/models';
@@ -47,6 +48,7 @@ export class ReadingPlan implements OnInit {
   private readonly _service = inject(ReadingPlanService);
   private readonly _libraryLookup = inject(LibraryLookupService);
   private readonly _dialog = inject(MatDialog);
+  private readonly _dialogs = inject(DialogService);
 
   protected readonly items = signal<ReadingPlanItem[]>([]);
   protected readonly loading = signal<boolean>(true);
@@ -161,7 +163,13 @@ export class ReadingPlan implements OnInit {
   }
 
   protected async remove(item: ReadingPlanItem): Promise<void> {
-    if (!confirm(`¿Eliminar "${item.title}" del plan de lectura?`)) return;
+    const confirmed = await this._dialogs.confirm({
+      title: 'Eliminar del plan',
+      message: `¿Eliminar "${item.title}" del plan de lectura?`,
+      confirmText: 'Eliminar',
+      confirmColor: 'secondary',
+    });
+    if (!confirmed) return;
 
     try {
       await this._service.remove(item.id);

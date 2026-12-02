@@ -9,12 +9,15 @@ export interface ConfirmDialogData {
   cancelText?: string;
   /** 'tertiary' para acciones afirmativas (guardar); 'secondary' para destructivas o de descarte. */
   confirmColor?: 'primary' | 'tertiary' | 'secondary';
+  /** true para un aviso informativo: solo se muestra el botón de aceptar. */
+  hideCancel?: boolean;
 }
 
 @Component({
   selector: 'app-shared-confirm-dialog',
   imports: [MatDialogModule, MatButtonModule],
   templateUrl: './confirm-dialog.html',
+  styleUrl: './confirm-dialog.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ConfirmDialog {

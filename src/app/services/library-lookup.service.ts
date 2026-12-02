@@ -29,6 +29,7 @@ import { TYPE } from '../pages/library/constants/library.constants';
 import { fromBook, fromMangaVolume, LibraryItem } from '../pages/library/models/library-item.model';
 import { AuthService } from './auth.service';
 import { BookService } from './book.service';
+import { DialogService } from './dialog.service';
 import { FanficService } from './fanfic.service';
 import { MangaVolumeService } from './manga-volume.service';
 import { MangaService } from './manga.service';
@@ -160,6 +161,7 @@ function formatDate(value: string): string {
 @Injectable({ providedIn: 'root' })
 export class LibraryLookupService {
   private readonly _dialog = inject(MatDialog);
+  private readonly _dialogs = inject(DialogService);
   private readonly _snackBar = inject(MatSnackBar);
   private readonly _authService = inject(AuthService);
   private readonly _bookSrv = inject(BookService);
@@ -286,8 +288,8 @@ export class LibraryLookupService {
    *
    *  - Edición sin cambios en las fechas de inicio/fin: no hace nada (ni busca ni pregunta) y
    *    conserva el enlace que ya tenía.
-   *  - Sin registro asociado: alerta "¿continuar igualmente?". Si el usuario cancela devuelve
-   *    `null` y quien llama no debe guardar nada.
+   *  - Sin registro asociado: aviso "¿continuar igualmente?" en una modal. Si el usuario cancela
+   *    devuelve `null` y quien llama no debe guardar nada.
    *  - Con registro asociado: en una edición pregunta si se desea actualizarlo; en un alta lo
    *    actualiza sin preguntar.
    *
@@ -320,32 +322,43 @@ export class LibraryLookupService {
       target = await this._resolve(reading, knownLink);
     } catch (err) {
       console.error('Error buscando la lectura en la biblioteca', err);
-      return confirm(
-        'No se pudo consultar la biblioteca, así que no se actualizará su registro.\n\n' +
+      const proceed = await this._dialogs.confirm({
+        title: 'Biblioteca no disponible',
+        message:
+          'No se pudo consultar la biblioteca, así que no se actualizará su registro.\n\n' +
           '¿Deseas continuar igualmente? (Cancelar no guarda los cambios.)',
-      )
-        ? noopPlan(knownLink)
-        : null;
+        confirmText: 'Continuar igualmente',
+        confirmColor: 'tertiary',
+      });
+      return proceed ? noopPlan(knownLink) : null;
     }
 
     if (!target) {
-      return confirm(
-        `No se ha encontrado ningún registro de la biblioteca asociado a "${reading.title}".\n\n` +
+      const proceed = await this._dialogs.confirm({
+        title: 'Sin registro en la biblioteca',
+        message:
+          `No se ha encontrado ningún registro de la biblioteca asociado a "${reading.title}".\n\n` +
           '¿Deseas continuar igualmente? (Cancelar no guarda los cambios.)',
-      )
-        ? noopPlan(null)
-        : null;
+        confirmText: 'Continuar igualmente',
+        confirmColor: 'tertiary',
+      });
+      return proceed ? noopPlan(null) : null;
     }
 
     const found = target;
     const link = this._linkOf(found);
 
     if (isUpdate) {
-      const update = confirm(
-        `Se ha encontrado "${this._targetTitle(found)}" en la biblioteca.\n\n` +
+      const update = await this._dialogs.confirm({
+        title: 'Actualizar la biblioteca',
+        message:
+          `Se ha encontrado "${this._targetTitle(found)}" en la biblioteca.\n\n` +
           '¿Deseas actualizar también su registro con las fechas y el estado de esta lectura? ' +
-          '(Cancelar guarda la lectura sin tocar la biblioteca.)',
-      );
+          '(Con "No actualizar" se guarda la lectura sin tocar la biblioteca.)',
+        confirmText: 'Actualizar',
+        cancelText: 'No actualizar',
+        confirmColor: 'tertiary',
+      });
       if (!update) return noopPlan(link);
     }
 

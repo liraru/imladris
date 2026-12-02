@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@ang
 import { MatDialog } from '@angular/material/dialog';
 import { firstValueFrom } from 'rxjs';
 
+import { DialogService } from '../../../../services/dialog.service';
 import { EditorialService } from '../../../../services/editorial.service';
 import { Editorial } from '@shared/models';
 import { COUNTRY_LABELS } from '../../../../shared/constants/countries.constant';
@@ -23,6 +24,7 @@ import { FORM_MODE } from '../../constants/management-form.constants';
 export class Editorials implements OnInit {
   private readonly _service = inject(EditorialService);
   private readonly _dialog = inject(MatDialog);
+  private readonly _dialogs = inject(DialogService);
 
   protected readonly items = signal<Editorial[]>([]);
   protected readonly usedIds = signal<Set<number>>(new Set());
@@ -89,13 +91,24 @@ export class Editorials implements OnInit {
 
   protected async remove(editorial: Editorial): Promise<void> {
     if (this.usedIds().has(editorial.id)) return;
-    if (!confirm(`¿Eliminar "${editorial.name}"? Esta acción no se puede deshacer.`)) return;
+
+    const confirmed = await this._dialogs.confirm({
+      title: 'Eliminar editorial',
+      message: `¿Eliminar "${editorial.name}"? Esta acción no se puede deshacer.`,
+      confirmText: 'Eliminar',
+      confirmColor: 'secondary',
+    });
+    if (!confirmed) return;
 
     try {
       const usedIds = await this._service.getUsedIds();
       if (usedIds.has(editorial.id)) {
         this.usedIds.set(usedIds);
-        alert('Esta editorial se ha empezado a usar en otro registro y ya no se puede eliminar.');
+        await this._dialogs.alert({
+          title: 'No se puede eliminar',
+          message:
+            'Esta editorial se ha empezado a usar en otro registro y ya no se puede eliminar.',
+        });
         return;
       }
       await this._service.remove(editorial.id);

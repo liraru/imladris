@@ -3,6 +3,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { firstValueFrom } from 'rxjs';
 
 import { BookSerieService } from '../../../../services/book-serie.service';
+import { DialogService } from '../../../../services/dialog.service';
 import { BookSerie } from '@shared/models';
 import { MasterDataTable } from '../master-data-table/master-data-table';
 import { MasterColumn } from '../../models/master-column.model';
@@ -22,6 +23,7 @@ import { FORM_MODE } from '../../constants/management-form.constants';
 export class BookSeries implements OnInit {
   private readonly _service = inject(BookSerieService);
   private readonly _dialog = inject(MatDialog);
+  private readonly _dialogs = inject(DialogService);
 
   protected readonly items = signal<BookSerie[]>([]);
   protected readonly usedIds = signal<Set<number>>(new Set());
@@ -87,13 +89,23 @@ export class BookSeries implements OnInit {
 
   protected async remove(serie: BookSerie): Promise<void> {
     if (this.usedIds().has(serie.id)) return;
-    if (!confirm(`¿Eliminar la serie "${serie.title}"? Esta acción no se puede deshacer.`)) return;
+
+    const confirmed = await this._dialogs.confirm({
+      title: 'Eliminar serie',
+      message: `¿Eliminar la serie "${serie.title}"? Esta acción no se puede deshacer.`,
+      confirmText: 'Eliminar',
+      confirmColor: 'secondary',
+    });
+    if (!confirmed) return;
 
     try {
       const usedIds = await this._service.getUsedIds();
       if (usedIds.has(serie.id)) {
         this.usedIds.set(usedIds);
-        alert('Esta serie se ha empezado a usar en otro registro y ya no se puede eliminar.');
+        await this._dialogs.alert({
+          title: 'No se puede eliminar',
+          message: 'Esta serie se ha empezado a usar en otro registro y ya no se puede eliminar.',
+        });
         return;
       }
       await this._service.remove(serie.id);

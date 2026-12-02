@@ -13,6 +13,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { FandomService } from '../../../../services/fandom.service';
 import { FanficService } from '../../../../services/fanfic.service';
 import { AuthService } from '../../../../services/auth.service';
+import { DialogService } from '../../../../services/dialog.service';
 import {
   LibraryToReadingService,
   fanficSource,
@@ -45,6 +46,7 @@ export class FanficSection implements OnInit {
   private readonly _fandomSrv = inject(FandomService);
   private readonly _libraryToReading = inject(LibraryToReadingService);
   private readonly _dialog = inject(MatDialog);
+  private readonly _dialogs = inject(DialogService);
   protected readonly authService = inject(AuthService);
 
   protected readonly loading = signal(true);
@@ -105,7 +107,15 @@ export class FanficSection implements OnInit {
 
   protected async onDeleteItem(item: Fanfic): Promise<void> {
     if (!this.authService.isAdmin()) return;
-    if (!confirm(`¿Eliminar "${item.title}"? Esta acción no se puede deshacer.`)) return;
+
+    const confirmed = await this._dialogs.confirm({
+      title: 'Eliminar fanfic',
+      message: `¿Eliminar "${item.title}"? Esta acción no se puede deshacer.`,
+      confirmText: 'Eliminar',
+      confirmColor: 'secondary',
+    });
+    if (!confirmed) return;
+
     try {
       await this._fanficSrv.remove(item.id);
       await this._loadFanfics();
