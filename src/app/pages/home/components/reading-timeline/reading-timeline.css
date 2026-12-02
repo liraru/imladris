@@ -1,0 +1,228 @@
+:host {
+  display: block;
+  --tl-line: color-mix(in srgb, var(--mat-sys-on-surface) 7%, transparent);
+  --tl-month-line: color-mix(in srgb, var(--mat-sys-on-surface) 18%, transparent);
+  --tl-bar-fallback: var(--mat-sys-surface-container-high);
+}
+
+.timeline {
+  background: var(--panel-bg);
+  border: 1px solid var(--panel-border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+/* ───────────── Zona con scroll horizontal ───────────── */
+
+.timeline__viewport {
+  overflow-x: auto;
+  overflow-y: hidden;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+  outline: none;
+}
+
+.timeline__viewport:focus-visible {
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--gold) 55%, transparent);
+}
+
+.timeline__viewport--dragging {
+  cursor: grabbing;
+}
+
+.timeline__empty {
+  padding: 1.5rem 1.25rem;
+}
+
+.timeline__canvas {
+  position: relative;
+}
+
+/* ───────────── Cabecera: meses + días ───────────── */
+
+.timeline__months {
+  position: relative;
+  height: 1.9rem;
+  border-bottom: 1px solid var(--tl-line);
+}
+
+.timeline__month {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-left: 1px solid var(--tl-month-line);
+}
+
+.timeline__month:first-child {
+  border-left: 0;
+}
+
+/* Etiqueta pegada al borde izquierdo de la zona visible mientras dura el mes. */
+.timeline__month-label {
+  position: sticky;
+  left: 0.6rem;
+  display: inline-block;
+  padding: 0.45rem 0 0 0.6rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: capitalize;
+  color: var(--gold);
+  white-space: nowrap;
+}
+
+.timeline__days {
+  display: flex;
+  border-bottom: 1px solid var(--tl-line);
+}
+
+.timeline__day {
+  flex: 0 0 var(--day-w);
+  width: var(--day-w);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.1rem;
+  padding: 0.3rem 0;
+  color: var(--text-muted);
+}
+
+.timeline__weekday {
+  font-size: 0.62rem;
+  line-height: 1;
+}
+
+.timeline__day-number {
+  display: grid;
+  place-items: center;
+  min-width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  line-height: 1;
+  color: var(--mat-sys-on-surface);
+}
+
+.timeline__day--today .timeline__day-number {
+  background: var(--gold);
+  color: var(--mat-sys-on-primary);
+  font-weight: 600;
+}
+
+/* ───────────── Zona de barras ───────────── */
+
+.timeline__body {
+  position: relative;
+  /* Una línea fina por día. */
+  background-image: linear-gradient(to right, var(--tl-line) 1px, transparent 1px);
+  background-size: var(--day-w) 100%;
+}
+
+.timeline__month-line {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--tl-month-line);
+  pointer-events: none;
+}
+
+.timeline__today-line {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--gold);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--gold) 55%, transparent);
+  pointer-events: none;
+  z-index: 2;
+}
+
+/* ───────────── Barras ───────────── */
+
+.timeline__bar {
+  --bar-base: var(--bar-bg, var(--tl-bar-fallback));
+
+  position: absolute;
+  display: flex;
+  align-items: stretch;
+  overflow: hidden;
+  border-radius: 8px;
+  color: var(--bar-fg, var(--mat-sys-on-surface));
+  background: linear-gradient(
+    90deg,
+    var(--bar-base),
+    color-mix(in srgb, var(--bar-base) 80%, black)
+  );
+  box-shadow:
+    0 8px 16px -10px rgb(0 0 0 / 0.75),
+    inset 0 0 0 1px color-mix(in srgb, white 14%, transparent);
+  transition:
+    background-color 0.3s ease,
+    filter 0.15s ease;
+}
+
+.timeline__bar--has-cover {
+  cursor: zoom-in;
+}
+
+.timeline__bar:hover {
+  filter: brightness(1.1);
+  z-index: 1;
+}
+
+.timeline__cover {
+  flex: 0 0 auto;
+  height: 100%;
+  aspect-ratio: 2 / 3;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: color-mix(in srgb, black 25%, transparent);
+}
+
+.timeline__cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  -webkit-user-drag: none;
+}
+
+.timeline__cover mat-icon {
+  font-size: 1.25rem;
+  width: 1.25rem;
+  height: 1.25rem;
+  opacity: 0.8;
+}
+
+.timeline__text {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.1rem;
+  padding: 0 0.75rem;
+}
+
+.timeline__title {
+  font-family: 'Fraunces', serif;
+  font-style: italic;
+  font-size: 0.9rem;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.timeline__author {
+  font-size: 0.7rem;
+  line-height: 1.2;
+  opacity: 0.8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

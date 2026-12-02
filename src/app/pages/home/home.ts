@@ -26,6 +26,7 @@ import { LastReadings } from './components/last-readings/last-readings';
 import { PagesByMonth } from './components/pages-by-month/pages-by-month';
 import { ReadingActivity } from './components/reading-activity/reading-activity';
 import { ReadingNow } from './components/reading-now/reading-now';
+import { ReadingTimeline } from './components/reading-timeline/reading-timeline';
 import { fromBook, fromMangaVolume, HomeItem } from './models/home-item.model';
 import { toDateString } from './utils/date.utils';
 
@@ -57,6 +58,7 @@ const WIDE_ADDITIONS_COUNT = 5;
     ReadingNow,
     LastReadings,
     LastAdditions,
+    ReadingTimeline,
   ],
   templateUrl: './home.html',
   styleUrl: './home.css',
