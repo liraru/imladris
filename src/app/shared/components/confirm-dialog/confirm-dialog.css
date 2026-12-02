@@ -1,0 +1,5 @@
+.confirm-dialog__message {
+  margin: 0;
+  /* Respeta los saltos de línea del mensaje (p. ej. párrafos separados por línea en blanco). */
+  white-space: pre-line;
+}

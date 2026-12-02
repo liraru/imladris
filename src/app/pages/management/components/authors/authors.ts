@@ -3,6 +3,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { firstValueFrom } from 'rxjs';
 
 import { AuthorService } from '../../../../services/author.service';
+import { DialogService } from '../../../../services/dialog.service';
 import { Author } from '@shared/models';
 import { COUNTRY_LABELS } from '../../../../shared/constants/countries.constant';
 import { MasterDataTable } from '../master-data-table/master-data-table';
@@ -20,6 +21,7 @@ import { FORM_MODE } from '../../constants/management-form.constants';
 export class Authors implements OnInit {
   private readonly _service = inject(AuthorService);
   private readonly _dialog = inject(MatDialog);
+  private readonly _dialogs = inject(DialogService);
 
   protected readonly items = signal<Author[]>([]);
   protected readonly usedIds = signal<Set<number>>(new Set());
@@ -88,13 +90,23 @@ export class Authors implements OnInit {
 
   protected async remove(author: Author): Promise<void> {
     if (this.usedIds().has(author.id)) return;
-    if (!confirm(`¿Eliminar a "${author.name}"? Esta acción no se puede deshacer.`)) return;
+
+    const confirmed = await this._dialogs.confirm({
+      title: 'Eliminar autor',
+      message: `¿Eliminar a "${author.name}"? Esta acción no se puede deshacer.`,
+      confirmText: 'Eliminar',
+      confirmColor: 'secondary',
+    });
+    if (!confirmed) return;
 
     try {
       const usedIds = await this._service.getUsedIds();
       if (usedIds.has(author.id)) {
         this.usedIds.set(usedIds);
-        alert('Este autor se ha empezado a usar en otro registro y ya no se puede eliminar.');
+        await this._dialogs.alert({
+          title: 'No se puede eliminar',
+          message: 'Este autor se ha empezado a usar en otro registro y ya no se puede eliminar.',
+        });
         return;
       }
       await this._service.remove(author.id);

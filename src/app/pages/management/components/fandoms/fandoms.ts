@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@ang
 import { MatDialog } from '@angular/material/dialog';
 import { firstValueFrom } from 'rxjs';
 
+import { DialogService } from '../../../../services/dialog.service';
 import { FandomService } from '../../../../services/fandom.service';
 import { Fandom } from '@shared/models';
 import { MasterDataTable } from '../master-data-table/master-data-table';
@@ -19,6 +20,7 @@ import { FORM_MODE } from '../../constants/management-form.constants';
 export class Fandoms implements OnInit {
   private readonly _service = inject(FandomService);
   private readonly _dialog = inject(MatDialog);
+  private readonly _dialogs = inject(DialogService);
 
   protected readonly items = signal<Fandom[]>([]);
   protected readonly usedIds = signal<Set<number>>(new Set());
@@ -84,13 +86,23 @@ export class Fandoms implements OnInit {
 
   protected async remove(fandom: Fandom): Promise<void> {
     if (this.usedIds().has(fandom.id)) return;
-    if (!confirm(`¿Eliminar el fandom "${fandom.name}"? Esta acción no se puede deshacer.`)) return;
+
+    const confirmed = await this._dialogs.confirm({
+      title: 'Eliminar fandom',
+      message: `¿Eliminar el fandom "${fandom.name}"? Esta acción no se puede deshacer.`,
+      confirmText: 'Eliminar',
+      confirmColor: 'secondary',
+    });
+    if (!confirmed) return;
 
     try {
       const usedIds = await this._service.getUsedIds();
       if (usedIds.has(fandom.id)) {
         this.usedIds.set(usedIds);
-        alert('Este fandom se ha empezado a usar en otro registro y ya no se puede eliminar.');
+        await this._dialogs.alert({
+          title: 'No se puede eliminar',
+          message: 'Este fandom se ha empezado a usar en otro registro y ya no se puede eliminar.',
+        });
         return;
       }
       await this._service.remove(fandom.id);
