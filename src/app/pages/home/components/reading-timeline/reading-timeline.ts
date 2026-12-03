@@ -12,7 +12,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { formatDate } from '@angular/common';
+import { DOCUMENT, formatDate, formatNumber } from '@angular/common';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { RouterLink } from '@angular/router';
@@ -21,7 +21,6 @@ import { ROUTES } from '@shared/constants';
 import { YearlyReading } from '@shared/models';
 import { AuthService } from '../../../../services/auth.service';
 import { YearlyReadingService } from '../../../../services/yearly-reading.service';
-import { CoverPreviewDirective } from '../../../../shared/directives/cover-preview.directive';
 import {
   ReadingDetailModal,
   ReadingDetailModalData,
@@ -38,14 +37,30 @@ const MIN_DAY_WIDTH = 24;
 const MAX_DAY_WIDTH = 40;
 
 /** Alto de cada barra, separación entre filas y margen superior/inferior de la zona de barras (px). */
-const BAR_HEIGHT = 56;
-const LANE_GAP = 10;
+const BAR_HEIGHT = 44;
+const LANE_GAP = 8;
 const BODY_PADDING = 12;
 
-/** Ancho de la miniatura de portada (2:3 respecto al alto de la barra). */
-const COVER_WIDTH = Math.round((BAR_HEIGHT * 2) / 3);
-/** Por debajo de este ancho de barra (px) solo se ve la miniatura, sin texto. */
-const MIN_TEXT_BAR_WIDTH = COVER_WIDTH + 64;
+/** Separación horizontal mínima (px) entre dos elementos de la misma fila. */
+const LANE_X_GAP = 8;
+
+/** Texto dentro de la barra: ancho máximo estimado que se intenta mostrar y márgenes (px). */
+const MAX_INSIDE_TEXT = 240;
+const INSIDE_PADDING = 36;
+
+/** Etiqueta fuera de la barra (barras cortas): ancho máximo y separación con la barra (px). */
+const MAX_OUTSIDE_LABEL = 260;
+const LABEL_GAP = 8;
+
+/** Franja de portada difuminada al final de la barra: ancho mínimo para mostrarla y máximo (px). */
+const MIN_ART_WIDTH = 70;
+const MAX_ART_WIDTH = 224;
+
+/** Tarjeta del hover: ancho (px), margen con el borde de la pantalla, separación con la barra y alto estimado. */
+const TIP_WIDTH = 360;
+const TIP_MARGIN = 8;
+const TIP_GAP = 8;
+const TIP_EST_HEIGHT = 280;
 
 /** Desplazamiento (px) a partir del cual un clic sostenido con el ratón pasa a ser arrastre. */
 const DRAG_THRESHOLD_PX = 4;
@@ -69,6 +84,11 @@ function dayToDate(day: number): Date {
   return new Date(day * MS_PER_DAY);
 }
 
+/** Ancho aproximado (px) que ocupa el título y el autor de una barra con la tipografía de la gráfica. */
+function estimateTextWidth(bar: TimelineBar): number {
+  return Math.max(bar.title.length * 7.2, bar.authors.length * 5.8);
+}
+
 interface TimelineBar {
   id: number;
   title: string;
@@ -78,9 +98,14 @@ interface TimelineBar {
   startIdx: number;
   /** Duración en días, ambos extremos incluidos. */
   days: number;
-  lane: number;
   /** true si la lectura no tiene fecha de fin: la barra llega hasta hoy. */
   ongoing: boolean;
+  /** Textos para la tarjeta del hover. */
+  startText: string;
+  endText: string;
+  daysText: string;
+  /** Media de páginas por día (solo lecturas finalizadas con páginas conocidas); null si no se sabe. */
+  avgText: string | null;
   /** Texto accesible de la barra. */
   label: string;
 }
@@ -99,7 +124,6 @@ interface TimelineDay {
 
 interface TimelineModel {
   bars: TimelineBar[];
-  lanes: number;
   totalDays: number;
   todayIdx: number;
   months: TimelineMonth[];
@@ -108,22 +132,55 @@ interface TimelineModel {
 
 const EMPTY_MODEL: TimelineModel = {
   bars: [],
-  lanes: 0,
   totalDays: 0,
   todayIdx: 0,
   months: [],
   days: [],
 };
 
+/** Dónde va el título/autor de una barra: dentro, o fuera (antes/después) si la barra es corta. */
+type LabelPlacement = 'inside' | 'before' | 'after';
+
+/** Una barra ya colocada (en px) dentro de la zona de barras. */
+interface TimelineItem {
+  bar: TimelineBar;
+  /** Posición y tamaño del contenedor (barra + etiqueta externa, si la hay). */
+  x0: number;
+  width: number;
+  top: number;
+  /** Posición de la barra y de la etiqueta dentro del contenedor. */
+  barLeft: number;
+  barWidth: number;
+  label: LabelPlacement;
+  labelLeft: number;
+  labelWidth: number;
+  /** Ancho de la portada difuminada (0 = sin portada en la barra). */
+  artWidth: number;
+}
+
+interface TimelineLayout {
+  items: TimelineItem[];
+  lanes: number;
+}
+
+interface TimelineTip {
+  bar: TimelineBar;
+  left: number;
+  top: number;
+  width: number;
+  above: boolean;
+}
+
 @Component({
   selector: 'app-reading-timeline',
-  imports: [RouterLink, MatIconModule, CoverPreviewDirective],
+  imports: [RouterLink, MatIconModule],
   templateUrl: './reading-timeline.html',
   styleUrl: './reading-timeline.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ReadingTimeline {
   private readonly _locale = inject(LOCALE_ID);
+  private readonly _document = inject(DOCUMENT);
   private readonly _dialog = inject(MatDialog);
   private readonly _yearlyReadingSrv = inject(YearlyReadingService);
   private readonly _authService = inject(AuthService);
@@ -159,7 +216,10 @@ export class ReadingTimeline {
   /** true justo después de un arrastre: evita que soltar el ratón sobre una barra cuente como clic. */
   private _suppressClick = false;
 
-  /** Barras, filas, meses y días de la gráfica. */
+  /** Tarjeta pequeña que se muestra al pasar el ratón por una barra (null = oculta). */
+  protected readonly tip = signal<TimelineTip | null>(null);
+
+  /** Barras, meses y días de la gráfica (sin posición: eso lo calcula `layout`). */
   protected readonly model = computed<TimelineModel>(() => {
     const today = todayDayNumber();
 
@@ -181,23 +241,20 @@ export class ReadingTimeline {
     const minDay = Math.min(...items.map((item) => item.start));
     const totalDays = today - minDay + 1;
 
-    // Reparto en filas: cada barra va a la primera fila cuya última lectura ya haya terminado.
     const sorted = [...items].sort((a, b) => a.start - b.start || a.reading.id - b.reading.id);
-    const laneEnds: number[] = [];
     const bars: TimelineBar[] = sorted.map(({ reading, ongoing, start, end, realEnd }) => {
-      let lane = laneEnds.findIndex((laneEnd) => laneEnd < start);
-      if (lane === -1) {
-        lane = laneEnds.length;
-        laneEnds.push(end);
-      } else {
-        laneEnds[lane] = end;
-      }
-
       const days = end - start + 1;
       const authors = reading.authors.join(', ') || 'Autor desconocido';
       const from = formatDate(dayToDate(start), 'dd/MM/yyyy', this._locale, 'UTC');
       const to = formatDate(dayToDate(realEnd), 'dd/MM/yyyy', this._locale, 'UTC');
       const daysText = `${days} ${days === 1 ? 'día' : 'días'}`;
+
+      // Media de páginas por día: solo en lecturas finalizadas (se asume leído el total de páginas).
+      const pages = reading.pages ?? 0;
+      const avgText =
+        !ongoing && pages > 0
+          ? `${formatNumber(Math.round(pages / days), this._locale, '1.0-0')} págs./día`
+          : null;
 
       return {
         id: reading.id,
@@ -206,8 +263,11 @@ export class ReadingTimeline {
         coverUrl: reading.coverUrl,
         startIdx: start - minDay,
         days,
-        lane,
         ongoing,
+        startText: from,
+        endText: ongoing ? 'En curso' : to,
+        daysText,
+        avgText,
         label: ongoing
           ? `${reading.title}, ${authors}. En curso desde el ${from} (${daysText}). Abrir detalle`
           : `${reading.title}, ${authors}. ${daysText} (${from} - ${to}). Abrir detalle`,
@@ -241,7 +301,6 @@ export class ReadingTimeline {
 
     return {
       bars,
-      lanes: laneEnds.length,
       totalDays,
       todayIdx: totalDays - 1,
       months,
@@ -259,8 +318,85 @@ export class ReadingTimeline {
 
   protected readonly canvasWidth = computed(() => this.model().totalDays * this.dayWidth());
 
+  /**
+   * Colocación de las barras en px. Una barra con sitio suficiente lleva el título y el autor
+   * dentro; una barra corta los lleva fuera (a la derecha, o a la izquierda si no cabe antes de
+   * hoy). El reparto en filas reserva también el espacio de esa etiqueta externa.
+   */
+  protected readonly layout = computed<TimelineLayout>(() => {
+    const dayW = this.dayWidth();
+    const canvas = this.canvasWidth();
+
+    const placed = this.model().bars.map((bar) => {
+      const barLeft = bar.startIdx * dayW + 1;
+      const barWidth = Math.max(4, bar.days * dayW - 2);
+      const textWidth = estimateTextWidth(bar);
+      const insideNeeded = Math.min(textWidth, MAX_INSIDE_TEXT) + INSIDE_PADDING;
+
+      let label: LabelPlacement = 'inside';
+      let labelLeft = 0;
+      let labelWidth = 0;
+      let artWidth = 0;
+      let x0 = barLeft;
+      let x1 = barLeft + barWidth;
+
+      if (barWidth >= insideNeeded) {
+        // Portada difuminada solo en el espacio que sobra a la derecha del texto.
+        const spare = barWidth - insideNeeded;
+        artWidth = bar.coverUrl && spare >= MIN_ART_WIDTH ? Math.min(spare, MAX_ART_WIDTH) : 0;
+      } else {
+        labelWidth = Math.min(textWidth, MAX_OUTSIDE_LABEL);
+        const afterLeft = barLeft + barWidth + LABEL_GAP;
+        const beforeLeft = barLeft - LABEL_GAP - labelWidth;
+        const fitsAfter = afterLeft + labelWidth <= canvas;
+
+        if (fitsAfter || beforeLeft < 0) {
+          label = 'after';
+          labelLeft = afterLeft;
+          x1 = afterLeft + labelWidth;
+        } else {
+          label = 'before';
+          labelLeft = beforeLeft;
+          x0 = beforeLeft;
+        }
+        // Barra corta: la portada ocupa toda la barra.
+        artWidth = bar.coverUrl ? barWidth : 0;
+      }
+
+      return { bar, barLeft, barWidth, label, labelLeft, labelWidth, artWidth, x0, x1 };
+    });
+
+    // Reparto en filas: cada elemento va a la primera fila cuyo último elemento ya haya terminado.
+    const ordered = [...placed].sort((a, b) => a.x0 - b.x0 || a.bar.id - b.bar.id);
+    const laneEnds: number[] = [];
+    const items: TimelineItem[] = ordered.map((p) => {
+      let lane = laneEnds.findIndex((laneEnd) => laneEnd + LANE_X_GAP <= p.x0);
+      if (lane === -1) {
+        lane = laneEnds.length;
+        laneEnds.push(p.x1);
+      } else {
+        laneEnds[lane] = p.x1;
+      }
+
+      return {
+        bar: p.bar,
+        x0: p.x0,
+        width: p.x1 - p.x0,
+        top: BODY_PADDING + lane * (BAR_HEIGHT + LANE_GAP),
+        barLeft: p.barLeft - p.x0,
+        barWidth: p.barWidth,
+        label: p.label,
+        labelLeft: p.labelLeft - p.x0,
+        labelWidth: p.labelWidth,
+        artWidth: p.artWidth,
+      };
+    });
+
+    return { items, lanes: laneEnds.length };
+  });
+
   protected readonly bodyHeight = computed(() => {
-    const lanes = this.model().lanes;
+    const lanes = this.layout().lanes;
     return BODY_PADDING * 2 + lanes * BAR_HEIGHT + Math.max(0, lanes - 1) * LANE_GAP;
   });
 
@@ -314,21 +450,41 @@ export class ReadingTimeline {
     return this._colors()[bar.coverUrl] ?? null;
   }
 
-  protected barLeft(bar: TimelineBar): number {
-    return bar.startIdx * this.dayWidth() + 1;
+  // ───────────── Tarjeta del hover (solo con ratón; en táctil no se muestra) ─────────────
+
+  protected showTip(bar: TimelineBar, event: MouseEvent): void {
+    if (this.dragging()) return;
+    if (!this._document.defaultView?.matchMedia('(hover: hover)').matches) return;
+
+    const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
+    const viewportWidth = this._document.documentElement.clientWidth;
+    const width = Math.min(TIP_WIDTH, viewportWidth - TIP_MARGIN * 2);
+    const above = rect.top >= TIP_EST_HEIGHT + TIP_MARGIN * 2;
+
+    this.tip.set({
+      bar,
+      width,
+      above,
+      left: this._tipLeft(event.clientX, width),
+      top: above ? rect.top - TIP_GAP : rect.bottom + TIP_GAP,
+    });
   }
 
-  protected barWidth(bar: TimelineBar): number {
-    return Math.max(4, bar.days * this.dayWidth() - 2);
+  /** La tarjeta sigue al ratón en horizontal (siempre dentro de la pantalla). */
+  protected moveTip(event: MouseEvent): void {
+    this.tip.update((tip) =>
+      tip ? { ...tip, left: this._tipLeft(event.clientX, tip.width) } : tip,
+    );
   }
 
-  protected barTop(bar: TimelineBar): number {
-    return BODY_PADDING + bar.lane * (BAR_HEIGHT + LANE_GAP);
+  protected hideTip(): void {
+    this.tip.set(null);
   }
 
-  /** Barras estrechas: solo se muestra la miniatura. */
-  protected isCompact(bar: TimelineBar): boolean {
-    return this.barWidth(bar) < MIN_TEXT_BAR_WIDTH;
+  private _tipLeft(pointerX: number, width: number): number {
+    const viewportWidth = this._document.documentElement.clientWidth;
+    const max = Math.max(TIP_MARGIN, viewportWidth - width - TIP_MARGIN);
+    return Math.min(max, Math.max(TIP_MARGIN, pointerX - width / 2));
   }
 
   // ───────────── Detalle de la lectura (clic en una barra) ─────────────
@@ -339,6 +495,7 @@ export class ReadingTimeline {
    */
   protected async openDetail(bar: TimelineBar): Promise<void> {
     if (this._suppressClick) return;
+    this.hideTip();
 
     const reading = this.readings().find((r) => r.id === bar.id);
     if (!reading) return;
@@ -415,6 +572,7 @@ export class ReadingTimeline {
       drag.active = true;
       element.setPointerCapture(drag.pointerId);
       this.dragging.set(true);
+      this.hideTip();
     }
     element.scrollLeft = drag.startScroll - delta;
   }
