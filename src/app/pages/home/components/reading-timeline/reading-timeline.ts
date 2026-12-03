@@ -7,16 +7,30 @@ import {
   effect,
   inject,
   input,
+  output,
   signal,
   untracked,
   viewChild,
 } from '@angular/core';
 import { formatDate } from '@angular/common';
-import { RouterLink } from '@angular/router';
+import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
+import { RouterLink } from '@angular/router';
+import { firstValueFrom } from 'rxjs';
 import { ROUTES } from '@shared/constants';
 import { YearlyReading } from '@shared/models';
+import { AuthService } from '../../../../services/auth.service';
+import { YearlyReadingService } from '../../../../services/yearly-reading.service';
 import { CoverPreviewDirective } from '../../../../shared/directives/cover-preview.directive';
+import {
+  ReadingDetailModal,
+  ReadingDetailModalData,
+  ReadingDetailModalResult,
+} from '../../../yearly-readings/components/reading-detail-modal/reading-detail-modal';
+import {
+  YearlyReadingsFormModal,
+  YearlyReadingsFormModalData,
+} from '../../../yearly-readings/components/yearly-readings-form-modal/yearly-readings-form-modal';
 import { CoverColor, extractCoverColor, fallbackCoverColor } from '../../utils/cover-color.util';
 
 /** Ancho mínimo y máximo (px) de la columna de un día. */
@@ -65,6 +79,8 @@ interface TimelineBar {
   /** Duración en días, ambos extremos incluidos. */
   days: number;
   lane: number;
+  /** true si la lectura no tiene fecha de fin: la barra llega hasta hoy. */
+  ongoing: boolean;
   /** Texto accesible de la barra. */
   label: string;
 }
@@ -108,12 +124,21 @@ const EMPTY_MODEL: TimelineModel = {
 })
 export class ReadingTimeline {
   private readonly _locale = inject(LOCALE_ID);
+  private readonly _dialog = inject(MatDialog);
+  private readonly _yearlyReadingSrv = inject(YearlyReadingService);
+  private readonly _authService = inject(AuthService);
 
   protected readonly ROUTES = ROUTES;
   protected readonly BAR_HEIGHT = BAR_HEIGHT;
 
-  /** Lecturas de la biblioteca; solo se pintan las que tienen fecha de inicio y de fin. */
+  /**
+   * Todas las lecturas anuales. Se pintan las que tienen fecha de inicio; las que no tienen fecha
+   * de fin se consideran en curso y su barra llega hasta hoy.
+   */
   readonly readings = input<YearlyReading[]>([]);
+
+  /** Se emite cuando, desde la ficha o la edición, cambia alguna lectura: Home debe recargarlas. */
+  readonly readingsChanged = output<void>();
 
   private readonly _viewport = viewChild<ElementRef<HTMLElement>>('viewport');
   private readonly _viewportWidth = signal(0);
@@ -131,18 +156,23 @@ export class ReadingTimeline {
     active: boolean;
   } | null = null;
 
+  /** true justo después de un arrastre: evita que soltar el ratón sobre una barra cuente como clic. */
+  private _suppressClick = false;
+
   /** Barras, filas, meses y días de la gráfica. */
   protected readonly model = computed<TimelineModel>(() => {
     const today = todayDayNumber();
 
     const items = this.readings()
-      .filter((reading) => !!reading.startDate && !!reading.endDate)
+      .filter((reading) => !!reading.startDate)
       .map((reading) => ({
         reading,
+        ongoing: !reading.endDate,
         start: dayNumber(reading.startDate),
-        // Una fecha de fin futura se recorta a hoy: la gráfica nunca pasa de hoy.
-        end: Math.min(dayNumber(reading.endDate as string), today),
-        realEnd: dayNumber(reading.endDate as string),
+        // Sin fecha de fin (en curso) la barra llega hasta hoy. Una fecha de fin futura también
+        // se recorta a hoy: la gráfica nunca pasa de hoy.
+        end: reading.endDate ? Math.min(dayNumber(reading.endDate), today) : today,
+        realEnd: reading.endDate ? dayNumber(reading.endDate) : today,
       }))
       .filter((item) => item.start <= today && item.end >= item.start);
 
@@ -154,7 +184,7 @@ export class ReadingTimeline {
     // Reparto en filas: cada barra va a la primera fila cuya última lectura ya haya terminado.
     const sorted = [...items].sort((a, b) => a.start - b.start || a.reading.id - b.reading.id);
     const laneEnds: number[] = [];
-    const bars: TimelineBar[] = sorted.map(({ reading, start, end, realEnd }) => {
+    const bars: TimelineBar[] = sorted.map(({ reading, ongoing, start, end, realEnd }) => {
       let lane = laneEnds.findIndex((laneEnd) => laneEnd < start);
       if (lane === -1) {
         lane = laneEnds.length;
@@ -167,6 +197,7 @@ export class ReadingTimeline {
       const authors = reading.authors.join(', ') || 'Autor desconocido';
       const from = formatDate(dayToDate(start), 'dd/MM/yyyy', this._locale, 'UTC');
       const to = formatDate(dayToDate(realEnd), 'dd/MM/yyyy', this._locale, 'UTC');
+      const daysText = `${days} ${days === 1 ? 'día' : 'días'}`;
 
       return {
         id: reading.id,
@@ -176,7 +207,10 @@ export class ReadingTimeline {
         startIdx: start - minDay,
         days,
         lane,
-        label: `${reading.title}, ${authors}. ${days} ${days === 1 ? 'día' : 'días'} (${from} - ${to})`,
+        ongoing,
+        label: ongoing
+          ? `${reading.title}, ${authors}. En curso desde el ${from} (${daysText}). Abrir detalle`
+          : `${reading.title}, ${authors}. ${daysText} (${from} - ${to}). Abrir detalle`,
       };
     });
 
@@ -297,6 +331,65 @@ export class ReadingTimeline {
     return this.barWidth(bar) < MIN_TEXT_BAR_WIDTH;
   }
 
+  // ───────────── Detalle de la lectura (clic en una barra) ─────────────
+
+  /**
+   * Abre la ficha de detalle de Lecturas anuales para la lectura de la barra. "Editar" dentro de
+   * la ficha (solo admin) reenvía al formulario de edición, igual que en Lecturas anuales.
+   */
+  protected async openDetail(bar: TimelineBar): Promise<void> {
+    if (this._suppressClick) return;
+
+    const reading = this.readings().find((r) => r.id === bar.id);
+    if (!reading) return;
+
+    let linkChanged = false;
+    const ref = this._dialog.open<
+      ReadingDetailModal,
+      ReadingDetailModalData,
+      ReadingDetailModalResult
+    >(ReadingDetailModal, {
+      width: '640px',
+      maxWidth: '95vw',
+      data: {
+        reading,
+        linkChanged: () => {
+          linkChanged = true;
+        },
+      },
+    });
+    const result = await firstValueFrom(ref.afterClosed());
+
+    if (result?.edit && this._authService.isAdmin()) {
+      await this._openEdit(reading, linkChanged);
+      return;
+    }
+
+    // Si dentro de la ficha se ha cambiado el enlace con la biblioteca, Home recarga las lecturas.
+    if (linkChanged) this.readingsChanged.emit();
+  }
+
+  private async _openEdit(reading: YearlyReading, linkChanged: boolean): Promise<void> {
+    let latest = reading;
+    if (linkChanged) {
+      // El enlace ha cambiado dentro de la ficha: se parte de la lectura ya actualizada.
+      try {
+        const all = await this._yearlyReadingSrv.getAll();
+        latest = all.find((r) => r.id === reading.id) ?? reading;
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    const ref = this._dialog.open(YearlyReadingsFormModal, {
+      width: '560px',
+      disableClose: true,
+      data: { year: latest.year, reading: latest } satisfies YearlyReadingsFormModalData,
+    });
+    const updated = await firstValueFrom(ref.afterClosed());
+    if (updated || linkChanged) this.readingsChanged.emit();
+  }
+
   // ───────────── Arrastre con el ratón (en táctil se usa el scroll nativo) ─────────────
 
   protected onPointerDown(event: PointerEvent): void {
@@ -329,8 +422,13 @@ export class ReadingTimeline {
   protected endDrag(): void {
     const drag = this._drag;
     const element = this._viewport()?.nativeElement;
-    if (drag?.active && element?.hasPointerCapture(drag.pointerId)) {
-      element.releasePointerCapture(drag.pointerId);
+    if (drag?.active) {
+      if (element?.hasPointerCapture(drag.pointerId)) {
+        element.releasePointerCapture(drag.pointerId);
+      }
+      // El clic que el navegador pueda generar al soltar tras arrastrar no debe abrir el detalle.
+      this._suppressClick = true;
+      setTimeout(() => (this._suppressClick = false), 0);
     }
     this._drag = null;
     this.dragging.set(false);

@@ -18,7 +18,7 @@
   >
     @if (model().bars.length === 0) {
       <p class="home__empty timeline__empty">
-        Todavía no hay lecturas con fecha de inicio y de fin para mostrar.
+        Todavía no hay lecturas con fecha de inicio para mostrar.
       </p>
     } @else {
       <div
@@ -73,8 +73,8 @@
               class="timeline__bar"
               [class.timeline__bar--compact]="isCompact(bar)"
               [class.timeline__bar--has-cover]="!!bar.coverUrl"
+              [class.timeline__bar--ongoing]="bar.ongoing"
               role="listitem"
-              [attr.aria-label]="bar.label"
               [appCoverPreview]="bar.coverUrl"
               [coverPreviewAlt]="'Portada de ' + bar.title"
               [style.left.px]="barLeft(bar)"
@@ -84,19 +84,37 @@
               [style.--bar-bg]="color?.background"
               [style.--bar-fg]="color?.foreground"
             >
-              <div class="timeline__cover">
+              <div class="timeline__cover" aria-hidden="true">
                 @if (bar.coverUrl) {
                   <img [src]="bar.coverUrl" alt="" loading="lazy" draggable="false" />
                 } @else {
                   <mat-icon aria-hidden="true">menu_book</mat-icon>
                 }
               </div>
+
               @if (!isCompact(bar)) {
-                <div class="timeline__text">
+                <div class="timeline__text" aria-hidden="true">
                   <span class="timeline__title">{{ bar.title }}</span>
                   <span class="timeline__author">{{ bar.authors }}</span>
+                  @if (bar.ongoing) {
+                    <span class="timeline__status">
+                      <span class="timeline__pulse"></span>
+                      En curso
+                    </span>
+                  }
                 </div>
+              } @else if (bar.ongoing) {
+                <!-- Barra estrecha: sin sitio para el texto, solo el punto pulsante. -->
+                <span class="timeline__pulse timeline__pulse--corner" aria-hidden="true"></span>
               }
+
+              <!-- Zona clicable: abre el detalle de la lectura (accesible por teclado). -->
+              <button
+                type="button"
+                class="timeline__hit"
+                [attr.aria-label]="bar.label"
+                (click)="openDetail(bar)"
+              ></button>
             </div>
           }
         </div>
