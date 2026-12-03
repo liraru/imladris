@@ -15,10 +15,11 @@
     (pointermove)="onPointerMove($event)"
     (pointerup)="endDrag()"
     (pointercancel)="endDrag()"
+    (scroll)="hideTip()"
   >
     @if (model().bars.length === 0) {
       <p class="home__empty timeline__empty">
-        Todavía no hay lecturas con fecha de inicio y de fin para mostrar.
+        Todavía no hay lecturas con fecha de inicio para mostrar.
       </p>
     } @else {
       <div
@@ -67,36 +68,79 @@
             [style.left.px]="(model().todayIdx + 0.5) * dayWidth()"
           ></div>
 
-          @for (bar of model().bars; track bar.id) {
+          @for (item of layout().items; track item.bar.id) {
+            @let bar = item.bar;
             @let color = colorOf(bar);
+            <!--
+              Contenedor de la barra y, si la barra es corta, de su etiqueta externa. Recoge el
+              hover (tarjeta) y el clic (detalle) de todo el conjunto.
+            -->
             <div
-              class="timeline__bar"
-              [class.timeline__bar--compact]="isCompact(bar)"
-              [class.timeline__bar--has-cover]="!!bar.coverUrl"
+              class="timeline__item"
               role="listitem"
-              [attr.aria-label]="bar.label"
-              [appCoverPreview]="bar.coverUrl"
-              [coverPreviewAlt]="'Portada de ' + bar.title"
-              [style.left.px]="barLeft(bar)"
-              [style.top.px]="barTop(bar)"
-              [style.width.px]="barWidth(bar)"
+              [style.left.px]="item.x0"
+              [style.top.px]="item.top"
+              [style.width.px]="item.width"
               [style.height.px]="BAR_HEIGHT"
               [style.--bar-bg]="color?.background"
               [style.--bar-fg]="color?.foreground"
+              (mouseenter)="showTip(bar, $event)"
+              (mousemove)="moveTip($event)"
+              (mouseleave)="hideTip()"
             >
-              <div class="timeline__cover">
-                @if (bar.coverUrl) {
-                  <img [src]="bar.coverUrl" alt="" loading="lazy" draggable="false" />
-                } @else {
-                  <mat-icon aria-hidden="true">menu_book</mat-icon>
+              <div
+                class="timeline__bar"
+                [class.timeline__bar--ongoing]="bar.ongoing"
+                [style.left.px]="item.barLeft"
+                [style.width.px]="item.barWidth"
+              >
+                <!-- Portada difuminada al final de la barra (no es la fuente principal de información). -->
+                @if (bar.coverUrl && item.artWidth > 0) {
+                  <img
+                    class="timeline__art"
+                    [class.timeline__art--full]="item.label !== 'inside'"
+                    [src]="bar.coverUrl"
+                    [style.width.px]="item.artWidth"
+                    alt=""
+                    aria-hidden="true"
+                    loading="lazy"
+                    draggable="false"
+                  />
+                }
+
+                @if (item.label === 'inside') {
+                  <div class="timeline__text" aria-hidden="true">
+                    <span class="timeline__title">{{ bar.title }}</span>
+                    <span class="timeline__author">{{ bar.authors }}</span>
+                  </div>
+                }
+
+                @if (bar.ongoing) {
+                  <span class="timeline__pulse timeline__pulse--tip" aria-hidden="true"></span>
                 }
               </div>
-              @if (!isCompact(bar)) {
-                <div class="timeline__text">
-                  <span class="timeline__title">{{ bar.title }}</span>
-                  <span class="timeline__author">{{ bar.authors }}</span>
+
+              <!-- Barra corta: título y autor fuera de la barra. -->
+              @if (item.label !== 'inside') {
+                <div
+                  class="timeline__label"
+                  [class.timeline__label--before]="item.label === 'before'"
+                  [style.left.px]="item.labelLeft"
+                  [style.width.px]="item.labelWidth"
+                  aria-hidden="true"
+                >
+                  <span class="timeline__label-title">{{ bar.title }}</span>
+                  <span class="timeline__label-author">{{ bar.authors }}</span>
                 </div>
               }
+
+              <!-- Zona clicable: abre el detalle de la lectura (accesible por teclado). -->
+              <button
+                type="button"
+                class="timeline__hit"
+                [attr.aria-label]="bar.label"
+                (click)="openDetail(bar)"
+              ></button>
             </div>
           }
         </div>
@@ -104,3 +148,54 @@
     }
   </div>
 </div>
+
+<!-- Tarjeta pequeña del hover: portada a la izquierda; título, autor y fechas a la derecha. -->
+@if (tip(); as current) {
+  <div
+    class="timeline__tip"
+    [class.timeline__tip--above]="current.above"
+    [style.left.px]="current.left"
+    [style.top.px]="current.top"
+    [style.width.px]="current.width"
+    aria-hidden="true"
+  >
+    <div class="timeline__tip-cover">
+      @if (current.bar.coverUrl) {
+        <img [src]="current.bar.coverUrl" [alt]="'Portada de ' + current.bar.title" />
+      } @else {
+        <mat-icon>menu_book</mat-icon>
+      }
+    </div>
+
+    <div class="timeline__tip-body">
+      <p class="timeline__tip-title">{{ current.bar.title }}</p>
+      <p class="timeline__tip-author">{{ current.bar.authors }}</p>
+
+      <dl class="timeline__tip-dates">
+        <div>
+          <dt>Inicio</dt>
+          <dd>{{ current.bar.startText }}</dd>
+        </div>
+        <div>
+          <dt>Fin</dt>
+          <dd [class.timeline__tip-ongoing]="current.bar.ongoing">
+            @if (current.bar.ongoing) {
+              <span class="timeline__pulse"></span>
+            }
+            {{ current.bar.endText }}
+          </dd>
+        </div>
+        <div>
+          <dt>Duración</dt>
+          <dd>{{ current.bar.daysText }}</dd>
+        </div>
+        @if (current.bar.avgText) {
+          <div>
+            <dt>Media</dt>
+            <dd>{{ current.bar.avgText }}</dd>
+          </div>
+        }
+      </dl>
+    </div>
+  </div>
+}

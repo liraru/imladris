@@ -116,6 +116,12 @@ export class Home implements OnInit {
   /** Todas las lecturas anuales (una sola consulta): de aquí salen "Leyendo", "Últimas lecturas" y las estadísticas. */
   private readonly _readings = signal<YearlyReading[]>([]);
 
+  /**
+   * Todas las lecturas (finalizadas y en curso), sin ordenar: alimentan la cronología, donde las
+   * lecturas en curso se pintan con la fecha de fin de hoy.
+   */
+  protected readonly allReadings = this._readings.asReadonly();
+
   /** Lecturas finalizadas (con fecha de fin), la más reciente primero. */
   protected readonly finishedReadings = computed(() =>
     this._readings()
