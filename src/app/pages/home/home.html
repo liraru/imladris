@@ -72,6 +72,7 @@
       <span class="home__divider-mark"></span>
     </div>
 
-    <app-reading-timeline [readings]="finishedReadings()" />
+    <!-- Todas las lecturas: las que no tienen fecha de fin se pintan hasta hoy, como "en curso". -->
+    <app-reading-timeline [readings]="allReadings()" (readingsChanged)="refreshReadings()" />
   }
 </section>
