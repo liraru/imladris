@@ -150,7 +150,7 @@ export class HomeStats {
     // viñetas; con una sola, una línea sin viñeta. Sin lecturas hoy no hay tooltip.
     const todayLines = this._todayReadings().map(
       (reading) =>
-        `${reading.title}: ${this._format(reading.pages)} ${reading.pages === 1 ? 'pág.' : 'págs.'}`,
+        `${reading.title} (${this._format(reading.pages)})`,
     );
     const todayTooltip =
       todayLines.length > 1 ? todayLines.map((line) => `• ${line}`).join('\n') : todayLines[0];
