@@ -16,4 +16,9 @@ export interface YearlyReading {
   /** Registro de la biblioteca asociado (tabla + id); null = sin enlazar. */
   libraryType: YearlyReadingLibraryType | null;
   libraryId: number | null;
+  /**
+   * Posición total (Kindle) propia de esta lectura, usada por la calculadora de la modal
+   * de avance para convertir posición → página; null = sin definir.
+   */
+  totalPosition: number | null;
 }

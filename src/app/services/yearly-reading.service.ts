@@ -15,16 +15,22 @@ function toYearlyReading(row: YearlyReadingRow): YearlyReading {
     coverUrl: row.cover_url ?? '',
     libraryType: row.library_type ?? null,
     libraryId: row.library_id ?? null,
+    totalPosition: row.total_position ?? null,
   };
 }
 
 /**
  * Datos para crear/editar una lectura. El enlace con la biblioteca es opcional:
  * `libraryType` y `libraryId` deben informarse siempre juntos (restricción de la tabla).
+ * La posición total (Kindle) también es opcional: `null` la vacía, `undefined` la deja como está.
  */
-export type YearlyReadingInput = Omit<YearlyReading, 'id' | 'libraryType' | 'libraryId'> & {
+export type YearlyReadingInput = Omit<
+  YearlyReading,
+  'id' | 'libraryType' | 'libraryId' | 'totalPosition'
+> & {
   libraryType?: YearlyReadingLibraryType | null;
   libraryId?: number | null;
+  totalPosition?: number | null;
 };
 
 function toRow(input: Partial<YearlyReadingInput>) {
@@ -38,6 +44,7 @@ function toRow(input: Partial<YearlyReadingInput>) {
   if (input.coverUrl !== undefined) row['cover_url'] = input.coverUrl || null;
   if (input.libraryType !== undefined) row['library_type'] = input.libraryType;
   if (input.libraryId !== undefined) row['library_id'] = input.libraryId;
+  if (input.totalPosition !== undefined) row['total_position'] = input.totalPosition;
   return row;
 }
 
