@@ -125,8 +125,6 @@
                 />
                 @if (calcTotalPosition.hasError('min')) {
                   <mat-error>Debe ser mayor que 0.</mat-error>
-                } @else {
-                  <mat-hint>{{ calcTotalEditing() ? 'Sin guardar' : 'Guardado' }}</mat-hint>
                 }
               </mat-form-field>
 
