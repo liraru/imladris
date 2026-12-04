@@ -4,9 +4,15 @@
   --tl-line: color-mix(in srgb, var(--mat-sys-on-surface) 7%, transparent);
   --tl-month-line: color-mix(in srgb, var(--mat-sys-on-surface) 18%, transparent);
   --tl-bar-fallback: var(--mat-sys-surface-container-high);
+  /* Color del pulgar de la barra de desplazamiento (muy discreto). */
+  --tl-scroll-thumb: color-mix(in srgb, var(--mat-sys-on-surface) 22%, transparent);
+  /* Fundido del pulgar: al desaparecer (lento y progresivo) y al aparecer (casi inmediato). */
+  --tl-scroll-fade-out: 1.4s;
+  --tl-scroll-fade-in: 0.1s;
 }
 
 .timeline {
+  position: relative;
   background: var(--panel-bg);
   border: 1px solid var(--panel-border);
   border-radius: var(--radius);
@@ -22,6 +28,12 @@
   user-select: none;
   -webkit-user-select: none;
   outline: none;
+  /* La barra nativa se oculta: se usa la propia (`.timeline__scrollbar`), que sí se desvanece. */
+  scrollbar-width: none;
+}
+
+.timeline__viewport::-webkit-scrollbar {
+  display: none;
 }
 
 .timeline__viewport:focus-visible {
@@ -30,6 +42,39 @@
 
 .timeline__viewport--dragging {
   cursor: grabbing;
+}
+
+/* ───────────── Barra de desplazamiento propia (estilo Android) ───────────── */
+
+/*
+ * Superpuesta al borde inferior de la cronología y sin captar el ratón (el scroll sigue siendo
+ * el del viewport). El componente fija el ancho y la posición del pulgar; aquí solo se define
+ * su aspecto y el fundido: aparece casi al instante y se desvanece despacio al quitar la clase
+ * `--visible`.
+ */
+.timeline__scrollbar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 3px;
+  height: 4px;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.timeline__scrollbar-thumb {
+  width: 0;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--tl-scroll-thumb);
+  opacity: 0;
+  transition: opacity var(--tl-scroll-fade-out) ease-out;
+  will-change: transform, opacity;
+}
+
+.timeline__scrollbar-thumb--visible {
+  opacity: 1;
+  transition-duration: var(--tl-scroll-fade-in);
 }
 
 .timeline__empty {
