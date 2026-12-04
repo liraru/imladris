@@ -65,6 +65,15 @@ const TIP_EST_HEIGHT = 280;
 /** Desplazamiento (px) a partir del cual un clic sostenido con el ratón pasa a ser arrastre. */
 const DRAG_THRESHOLD_PX = 4;
 
+/**
+ * Barra de desplazamiento propia, estilo Android: aparece al deslizar y, cuando se deja de mover,
+ * espera `SCROLLBAR_HOLD_MS` antes de empezar a desvanecerse (el fundido lo hace el CSS).
+ * `MIN_THUMB_WIDTH` es el ancho mínimo (px) del pulgar cuando la gráfica es muy larga.
+ */
+const SCROLLBAR_HOLD_MS = 700;
+const MIN_THUMB_WIDTH = 28;
+const THUMB_VISIBLE_CLASS = 'timeline__scrollbar-thumb--visible';
+
 const MS_PER_DAY = 86_400_000;
 
 /** yyyy-MM-dd → nº de día absoluto (días desde 1970, sin influencia de zonas horarias). */
@@ -198,6 +207,7 @@ export class ReadingTimeline {
   readonly readingsChanged = output<void>();
 
   private readonly _viewport = viewChild<ElementRef<HTMLElement>>('viewport');
+  private readonly _thumb = viewChild<ElementRef<HTMLElement>>('thumb');
   private readonly _viewportWidth = signal(0);
 
   /** Colores ya calculados, por URL de portada. */
@@ -407,9 +417,44 @@ export class ReadingTimeline {
       if (!element) return;
 
       this._viewportWidth.set(element.clientWidth);
-      const observer = new ResizeObserver(() => this._viewportWidth.set(element.clientWidth));
+      const observer = new ResizeObserver(() => {
+        this._viewportWidth.set(element.clientWidth);
+        this._updateThumb();
+      });
       observer.observe(element);
       onCleanup(() => observer.disconnect());
+    });
+
+    // Barra de desplazamiento propia, estilo Android: con cada scroll (ratón, rueda, trackpad,
+    // táctil o teclado) se recoloca el pulgar y se hace visible; unos instantes después de parar se
+    // le quita la clase y el CSS lo desvanece poco a poco. Todo se escribe directamente en el DOM
+    // para no disparar la detección de cambios en cada evento.
+    effect((onCleanup) => {
+      const element = this._viewport()?.nativeElement;
+      const thumb = this._thumb()?.nativeElement;
+      if (!element || !thumb) return;
+
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const onScroll = () => {
+        this._updateThumb();
+        thumb.classList.add(THUMB_VISIBLE_CLASS);
+        clearTimeout(timer);
+        timer = setTimeout(() => thumb.classList.remove(THUMB_VISIBLE_CLASS), SCROLLBAR_HOLD_MS);
+      };
+
+      element.addEventListener('scroll', onScroll, { passive: true });
+      onCleanup(() => {
+        element.removeEventListener('scroll', onScroll);
+        clearTimeout(timer);
+        thumb.classList.remove(THUMB_VISIBLE_CLASS);
+      });
+    });
+
+    // Si cambia el ancho de la gráfica, el tamaño del pulgar cambia aunque no haya scroll.
+    effect(() => {
+      this.canvasWidth();
+      this._viewportWidth();
+      untracked(() => requestAnimationFrame(() => this._updateThumb()));
     });
 
     // Cuando cambian las lecturas, la gráfica se coloca al final (hoy), que es lo más reciente.
@@ -439,6 +484,31 @@ export class ReadingTimeline {
         }
       });
     });
+  }
+
+  /**
+   * Coloca el pulgar de la barra de desplazamiento propia: su ancho es proporcional a la parte
+   * visible de la gráfica y su posición a `scrollLeft`. Si todo cabe sin scroll, se oculta.
+   */
+  private _updateThumb(): void {
+    const viewport = this._viewport()?.nativeElement;
+    const thumb = this._thumb()?.nativeElement;
+    if (!viewport || !thumb) return;
+
+    const track = viewport.clientWidth;
+    const content = viewport.scrollWidth;
+    if (content <= track + 1) {
+      thumb.style.display = 'none';
+      return;
+    }
+
+    const width = Math.min(track, Math.max(MIN_THUMB_WIDTH, (track * track) / content));
+    const maxScroll = content - track;
+    const x = (viewport.scrollLeft / maxScroll) * (track - width);
+
+    thumb.style.display = '';
+    thumb.style.width = `${width}px`;
+    thumb.style.transform = `translateX(${x}px)`;
   }
 
   /**

@@ -147,6 +147,15 @@
       </div>
     }
   </div>
+
+  <!--
+    Barra de desplazamiento propia (estilo Android): superpuesta al borde inferior, sin captar el
+    ratón. El componente coloca el pulgar según el scroll y lo hace visible al deslizar; el fundido
+    al desaparecer lo hace el CSS sobre `opacity`.
+  -->
+  <div class="timeline__scrollbar" aria-hidden="true">
+    <div #thumb class="timeline__scrollbar-thumb"></div>
+  </div>
 </div>
 
 <!-- Tarjeta pequeña del hover: portada a la izquierda; título, autor y fechas a la derecha. -->
