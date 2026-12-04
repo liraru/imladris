@@ -43,40 +43,6 @@ import { YearlyReadingService } from '../../../services/yearly-reading.service';
 import { ThousandsPipe } from '../../pipes/thousands.pipe';
 import { confirmDiscardChanges } from '../../utils/confirm-discard.util';
 
-/**
- * Misma clave de `localStorage` que usa la calculadora de Folio
- * (`pages-calculator.component.ts`): la posición total se comparte entre ambas.
- */
-const KINDLE_STORAGE_KEY = 'folio:kindle-data';
-
-/** Lee el estado completo de la calculadora para no pisar el resto de sus campos (páginas, historial) al guardar. */
-function readKindleState(): Record<string, unknown> {
-  try {
-    const raw = localStorage.getItem(KINDLE_STORAGE_KEY);
-    const parsed: unknown = raw ? JSON.parse(raw) : null;
-    return parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : {};
-  } catch (e) {
-    console.warn('No se pudo leer el almacenamiento local:', e);
-    return {};
-  }
-}
-
-function loadStoredTotalPosition(): number | null {
-  const value = readKindleState()['totalPosition'];
-  return typeof value === 'number' && Number.isFinite(value) ? value : null;
-}
-
-function saveStoredTotalPosition(value: number | null): void {
-  try {
-    localStorage.setItem(
-      KINDLE_STORAGE_KEY,
-      JSON.stringify({ ...readKindleState(), totalPosition: value }),
-    );
-  } catch (e) {
-    console.error('No se pudo guardar la posición total:', e);
-  }
-}
-
 export interface ReadingProgressFormModalData {
   reading: YearlyReading;
   /** Si se informa, la modal se abre en modo edición sobre este registro. */
@@ -158,16 +124,26 @@ export class ReadingProgressFormModal implements OnInit {
   protected readonly calcCurrentPosition = new FormControl<number | null>(null);
 
   /**
-   * La posición total nace bloqueada (deshabilitada): solo se puede cambiar pulsando el botón
-   * de editar, y el valor se persiste únicamente con el botón de guardar cambios.
+   * Posición total PROPIA de esta lectura (`yearly_readings.total_position`): cada libro en curso
+   * guarda la suya, así que varias lecturas por posición a la vez no se pisan entre sí.
+   *
+   * Nace bloqueada (deshabilitada) si la lectura ya tiene total: solo se puede cambiar pulsando el
+   * botón de editar y el valor se persiste únicamente con el botón de guardar cambios. Si la lectura
+   * aún no tiene total, nace desbloqueada para poder escribirlo directamente.
    */
   protected readonly calcTotalPosition = new FormControl<number | null>(
-    { value: loadStoredTotalPosition(), disabled: true },
+    {
+      value: this.data.reading.totalPosition ?? null,
+      disabled: this.data.reading.totalPosition != null,
+    },
     { validators: [Validators.min(1)] },
   );
 
   /** `true` mientras la posición total está desbloqueada para edición. */
-  protected readonly calcTotalEditing = signal(false);
+  protected readonly calcTotalEditing = signal(this.data.reading.totalPosition == null);
+
+  /** Evita guardados simultáneos de la posición total (doble clic / Enter repetido). */
+  private _savingTotal = false;
 
   private readonly _calcTotalInput = viewChild<ElementRef<HTMLInputElement>>('calcTotalInput');
 
@@ -229,17 +205,48 @@ export class ReadingProgressFormModal implements OnInit {
     setTimeout(() => this._calcTotalInput()?.nativeElement.focus());
   }
 
-  /** Guarda la posición total en `localStorage` (igual que la calculadora de Folio) y vuelve a bloquear el control. */
-  protected saveCalcTotal(): void {
+  /**
+   * Guarda la posición total en la propia lectura (`yearly_readings.total_position`) y vuelve a
+   * bloquear el control. Si el valor no ha cambiado respecto al guardado, no hace ninguna llamada.
+   * Si se deja vacío se borra el total de la lectura y el control sigue desbloqueado.
+   */
+  protected async saveCalcTotal(): Promise<void> {
+    if (this._savingTotal) return;
+
     const control = this.calcTotalPosition;
     if (control.invalid) {
       control.markAsTouched();
       return;
     }
 
-    saveStoredTotalPosition(control.value);
+    // La posición Kindle es un entero (la columna es `integer`).
+    const value = control.value == null ? null : Math.round(control.value);
+    const reading = this.data.reading;
+
+    if (value !== (reading.totalPosition ?? null)) {
+      this._savingTotal = true;
+      this.error.set(null);
+      try {
+        await this._yearlyReadingSrv.update(reading.id, { totalPosition: value });
+      } catch (e) {
+        this.error.set('No se pudo guardar la posición total. Inténtalo de nuevo.');
+        console.error(e);
+        return;
+      } finally {
+        this._savingTotal = false;
+      }
+      // Se actualiza el objeto compartido con quien abrió la modal: si se reabre sin recargar
+      // (p. ej. tras cancelar este avance) ya ve el total nuevo.
+      reading.totalPosition = value;
+    }
+
+    control.setValue(value);
     control.markAsPristine();
     control.markAsUntouched();
+
+    // Sin total no hay nada que bloquear: sigue editable para poder escribirlo.
+    if (value == null) return;
+
     control.disable();
     this.calcTotalEditing.set(false);
   }

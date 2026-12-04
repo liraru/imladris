@@ -88,6 +88,7 @@ export interface YearlyReadingRow {
   cover_url: string | null;
   library_type: YearlyReadingLibraryType | null;
   library_id: number | null;
+  total_position: number | null;
 }
 
 export interface ReadingProgressRow {
