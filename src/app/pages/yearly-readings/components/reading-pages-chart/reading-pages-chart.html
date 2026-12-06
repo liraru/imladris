@@ -1,0 +1,74 @@
+<!-- src/app/pages/yearly-readings/components/reading-pages-chart/reading-pages-chart.html -->
+@if (items().length > 0) {
+  <div class="chart" role="img" [attr.aria-label]="ariaLabel()">
+    <p class="chart__caption">
+      <span>Páginas por lectura</span>
+      <span>Máx. {{ maxPages() | thousands }} págs.</span>
+    </p>
+
+    <div #plot class="chart__plot" [style.gap.px]="gap()" (mouseleave)="hideTip()">
+      @for (item of items(); track item.bar.id) {
+        <!--
+          La columna ocupa todo el alto del gráfico: así hay una zona de hover amplia aunque la
+          barra sea baja o estrecha. Su ancho lo calcula el componente en píxeles enteros.
+        -->
+        <div
+          class="chart__col"
+          [style.flex]="item.width ? '0 0 ' + item.width + 'px' : null"
+          [style.--bar-bg]="item.color?.background"
+          (mouseenter)="showTip(item.bar, $event)"
+          (mousemove)="moveTip($event)"
+          (mouseleave)="hideTip()"
+        >
+          <div class="chart__bar" [style.height.%]="item.bar.heightPct"></div>
+        </div>
+      }
+    </div>
+  </div>
+}
+
+<!-- Tarjeta del hover (la misma que la de la cronología de la home): portada a la izquierda; título, autor y fechas a la derecha. -->
+@if (tip(); as current) {
+  <div
+    class="chart__tip"
+    [class.chart__tip--above]="current.above"
+    [style.left.px]="current.left"
+    [style.top.px]="current.top"
+    [style.width.px]="current.width"
+    aria-hidden="true"
+  >
+    <div class="chart__tip-cover">
+      @if (current.bar.coverUrl) {
+        <img [src]="current.bar.coverUrl" [alt]="'Portada de ' + current.bar.title" />
+      } @else {
+        <mat-icon>menu_book</mat-icon>
+      }
+    </div>
+
+    <div class="chart__tip-body">
+      <p class="chart__tip-title">{{ current.bar.title }}</p>
+      <p class="chart__tip-author">{{ current.bar.authors }}</p>
+
+      <dl class="chart__tip-dates">
+        <div>
+          <dt>Inicio</dt>
+          <dd>{{ current.bar.startText }}</dd>
+        </div>
+        <div>
+          <dt>Fin</dt>
+          <dd>{{ current.bar.endText }}</dd>
+        </div>
+        <div>
+          <dt>Duración</dt>
+          <dd>{{ current.bar.daysText }}</dd>
+        </div>
+        @if (current.bar.avgText) {
+          <div>
+            <dt>Media</dt>
+            <dd>{{ current.bar.avgText }}</dd>
+          </div>
+        }
+      </dl>
+    </div>
+  </div>
+}

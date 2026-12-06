@@ -1,0 +1,186 @@
+/* src/app/pages/yearly-readings/components/reading-pages-chart/reading-pages-chart.css */
+:host {
+  display: block;
+  --tl-line: color-mix(in srgb, var(--mat-sys-on-surface) 7%, transparent);
+  --tl-bar-fallback: var(--mat-sys-surface-container-high);
+}
+
+/*
+ * Sin padding ni margen lateral: el gráfico mide exactamente lo mismo que la galería (`.shelf`),
+ * de modo que empieza donde empieza la primera portada y acaba donde acaba la última columna.
+ */
+.chart {
+  width: 100%;
+  margin-bottom: 2.5rem;
+}
+
+.chart__caption {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 0 0 0.6rem;
+  font-size: 0.72rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.chart__plot {
+  display: flex;
+  align-items: flex-end;
+  width: 100%;
+  height: 9rem;
+  border-bottom: 1px solid var(--panel-border);
+  /* Cuatro líneas de referencia muy tenues. */
+  background-image: linear-gradient(to top, var(--tl-line) 1px, transparent 1px);
+  background-size: 100% 25%;
+}
+
+/* El ancho (flex-basis) lo fija el componente en píxeles enteros; el CSS solo es el plan B. */
+.chart__col {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+}
+
+.chart__bar {
+  --bar-base: var(--bar-bg, var(--tl-bar-fallback));
+
+  width: 100%;
+  min-height: 2px;
+  border-radius: 4px 4px 0 0;
+  /* Degradado vertical a partir del color de la portada: más oscuro en la base, más vivo arriba. */
+  background: linear-gradient(
+    to top,
+    color-mix(in srgb, var(--bar-base) 55%, black) 0%,
+    var(--bar-base) 55%,
+    color-mix(in srgb, var(--bar-base) 78%, white) 100%
+  );
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.18),
+    0 4px 10px -4px rgb(0 0 0 / 0.5);
+  transition: filter 0.15s ease;
+}
+
+.chart__col:hover .chart__bar {
+  filter: brightness(1.15);
+}
+
+/* ───────────── Tarjeta del hover (idéntica a `.timeline__tip` de la cronología) ───────────── */
+
+.chart__tip {
+  position: fixed;
+  z-index: 1000;
+  display: grid;
+  grid-template-columns: 9rem minmax(0, 1fr);
+  gap: 1rem;
+  padding: 1rem;
+  border-radius: 12px;
+  background: var(--mat-sys-surface-container-high);
+  border: 1px solid var(--panel-border);
+  box-shadow: 0 18px 40px -12px rgb(0 0 0 / 0.7);
+  pointer-events: none;
+}
+
+/* Por encima de la barra: la tarjeta crece hacia arriba desde su borde inferior. */
+.chart__tip--above {
+  transform: translateY(-100%);
+}
+
+.chart__tip-cover {
+  align-self: start;
+  aspect-ratio: 2 / 3;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 6px;
+  background: color-mix(in srgb, black 25%, transparent);
+  box-shadow: 0 6px 16px rgb(0 0 0 / 0.45);
+}
+
+.chart__tip-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.chart__tip-cover mat-icon {
+  opacity: 0.6;
+}
+
+.chart__tip-body {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.25rem;
+}
+
+.chart__tip-title {
+  margin: 0;
+  font-family: 'Fraunces', serif;
+  font-style: italic;
+  font-size: 1.1rem;
+  line-height: 1.25;
+  color: var(--mat-sys-on-surface);
+  overflow-wrap: anywhere;
+}
+
+.chart__tip-author {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.chart__tip-dates {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0.75rem 0 0;
+}
+
+.chart__tip-dates > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding-top: 0.4rem;
+  border-top: 1px solid var(--tl-line);
+}
+
+.chart__tip-dates dt {
+  font-size: 0.7rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.chart__tip-dates dd {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--mat-sys-on-surface);
+}
+
+@media (max-width: 767px) {
+  .chart {
+    margin-bottom: 2rem;
+  }
+
+  .chart__plot {
+    height: 7rem;
+  }
+}
+
+@media (max-width: 480px) {
+  .chart__tip {
+    grid-template-columns: 6.5rem minmax(0, 1fr);
+    gap: 0.75rem;
+    padding: 0.75rem;
+  }
+}

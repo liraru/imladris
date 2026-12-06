@@ -89,6 +89,12 @@
               <mat-icon>local_library</mat-icon>
               <span>Ver en biblioteca</span>
             </button>
+            @if (item.reading.coverUrl) {
+              <button mat-menu-item type="button" (click)="viewCover(item.reading)">
+                <mat-icon>image</mat-icon>
+                <span>Ver portada</span>
+              </button>
+            }
           </mat-menu>
           @if (item.reading.coverUrl) {
             <img

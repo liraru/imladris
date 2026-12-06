@@ -27,6 +27,7 @@ import {
 } from '@shared/constants';
 import { Fanfic } from '@shared/models';
 import { AuthService } from '../../../../services/auth.service';
+import { CoverViewerService } from '../../../../services/cover-viewer.service';
 import { MODE } from '../../constants/library.constants';
 import { LIBRARY_TABLE_PAGE_SIZE } from '../../constants/library-table.constants';
 import { CoverPreviewDirective } from '../../../../shared/directives/cover-preview.directive';
@@ -51,6 +52,7 @@ import { ThousandsPipe } from '../../../../shared/pipes/thousands.pipe';
 })
 export class FanficDataDisplay {
   protected readonly authService = inject(AuthService);
+  private readonly _coverViewer = inject(CoverViewerService);
 
   public mode = input.required<MODE>();
   public data = input.required<Fanfic[]>();
@@ -120,6 +122,15 @@ export class FanficDataDisplay {
   protected onPageChange(event: PageEvent): void {
     this.pageIndex.set(event.pageIndex);
     this.tableWrapper()?.nativeElement.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  /** Opción "Ver portada" del menú contextual: abre el visor de portada del fanfic. */
+  protected viewCover(item: Fanfic): void {
+    this._coverViewer.open({
+      coverUrl: item.coverUrl,
+      title: item.title,
+      subtitle: this.authorNames(item),
+    });
   }
 
   protected authorNames(item: Fanfic): string {

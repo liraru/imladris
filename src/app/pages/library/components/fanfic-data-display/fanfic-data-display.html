@@ -198,6 +198,12 @@
 
 <mat-menu #itemMenu="matMenu">
   <ng-template matMenuContent let-item="item">
+    @if (item.coverUrl) {
+      <button mat-menu-item type="button" (click)="viewCover(item)">
+        <mat-icon>image</mat-icon>
+        <span>Ver portada</span>
+      </button>
+    }
     <button mat-menu-item type="button" (click)="editItem.emit(item)">
       <mat-icon>edit</mat-icon>
       <span>Editar</span>

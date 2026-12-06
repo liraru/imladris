@@ -35,6 +35,7 @@ import {
   ReadingProgressHistoryModalData,
 } from './components/reading-progress-history-modal/reading-progress-history-modal';
 import { AuthService } from '../../services/auth.service';
+import { CoverViewerService } from '../../services/cover-viewer.service';
 import { DialogService } from '../../services/dialog.service';
 import { LibraryLookupService } from '../../services/library-lookup.service';
 import { YearlyReadingService } from '../../services/yearly-reading.service';
@@ -95,6 +96,7 @@ export class YearlyReadings implements OnInit {
   private readonly _service = inject(YearlyReadingService);
   private readonly _readingProgressSrv = inject(ReadingProgressService);
   private readonly _libraryLookup = inject(LibraryLookupService);
+  private readonly _coverViewer = inject(CoverViewerService);
   private readonly _dialog = inject(MatDialog);
   private readonly _dialogs = inject(DialogService);
   private readonly _snackBar = inject(MatSnackBar);
@@ -233,6 +235,15 @@ export class YearlyReadings implements OnInit {
   /** Opción "Ver en biblioteca" del menú: busca la lectura por título y autor y abre su ficha. */
   protected async openInLibrary(reading: YearlyReading): Promise<void> {
     await this._libraryLookup.openFromReading(reading);
+  }
+
+  /** Opción "Ver portada" del menú: abre el visor de portada de la lectura. */
+  protected viewCover(reading: YearlyReading): void {
+    this._coverViewer.open({
+      coverUrl: reading.coverUrl,
+      title: reading.title,
+      subtitle: reading.authors.join(', '),
+    });
   }
 
   protected async openHistoryModal(reading: YearlyReading): Promise<void> {

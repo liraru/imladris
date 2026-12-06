@@ -101,6 +101,12 @@
                   <mat-icon>local_library</mat-icon>
                   <span>Ver en biblioteca</span>
                 </button>
+                @if (reading.coverUrl) {
+                  <button mat-menu-item type="button" (click)="viewCover(reading)">
+                    <mat-icon>image</mat-icon>
+                    <span>Ver portada</span>
+                  </button>
+                }
                 @if (authService.isAdmin()) {
                   <button mat-menu-item type="button" (click)="openEditModal(reading)">
                     <mat-icon>edit</mat-icon>

@@ -24,6 +24,7 @@ import {
 } from '../../../../shared/constants/reading-status.constant';
 import { CoverPreviewDirective } from '../../../../shared/directives/cover-preview.directive';
 import { AuthService } from '../../../../services/auth.service';
+import { CoverViewerService } from '../../../../services/cover-viewer.service';
 import { MODE, TYPE } from '../../constants/library.constants';
 import { LIBRARY_TABLE_PAGE_SIZE } from '../../constants/library-table.constants';
 import { LibraryItem } from '../../models/library-item.model';
@@ -74,6 +75,7 @@ const MANGA_COLUMNS = [
 })
 export class LibraryDataDisplay {
   protected readonly authService = inject(AuthService);
+  private readonly _coverViewer = inject(CoverViewerService);
 
   public mode = input.required<MODE>();
   public type = input.required<TYPE>();
@@ -136,6 +138,15 @@ export class LibraryDataDisplay {
   protected onPageChange(event: PageEvent): void {
     this.pageIndex.set(event.pageIndex);
     this.tableWrapper()?.nativeElement.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  /** Opción "Ver portada" del menú contextual: abre el visor de portada del elemento. */
+  protected viewCover(item: LibraryItem): void {
+    this._coverViewer.open({
+      coverUrl: item.coverImageUrl,
+      title: item.title,
+      subtitle: this.authorNames(item),
+    });
   }
 
   protected authorNames(item: LibraryItem): string {

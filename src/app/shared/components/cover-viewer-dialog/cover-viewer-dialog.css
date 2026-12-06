@@ -1,0 +1,94 @@
+:host {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+  padding: 2.75rem 1.5rem 1.25rem;
+  box-sizing: border-box;
+}
+
+.cover-viewer__close {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  z-index: 2;
+  background: color-mix(in srgb, var(--mat-sys-surface) 70%, transparent);
+}
+
+.cover-viewer__stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  max-width: 100%;
+}
+
+.cover-viewer__image {
+  display: block;
+  height: min(75vh, 44rem);
+  width: auto;
+  max-width: calc(95vw - 3rem);
+  object-fit: contain;
+  border-radius: var(--mat-sys-corner-medium, 10px);
+  box-shadow:
+    0 20px 40px -12px rgba(0, 0, 0, 0.65),
+    0 0 0 1px color-mix(in srgb, white 10%, transparent);
+}
+
+.cover-viewer__error {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 3rem 1rem;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.cover-viewer__error mat-icon {
+  font-size: 3rem;
+  width: 3rem;
+  height: 3rem;
+}
+
+.cover-viewer__error p {
+  margin: 0;
+}
+
+.cover-viewer__caption {
+  text-align: center;
+  max-width: min(100%, 32rem);
+}
+
+.cover-viewer__title {
+  margin: 0;
+  font-family: 'Fraunces', serif;
+  font-style: italic;
+  font-size: 1.25rem;
+  line-height: 1.2;
+}
+
+.cover-viewer__subtitle {
+  margin: 0.2rem 0 0;
+  font-size: 0.9rem;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+/* Móvil: pantalla completa, la portada ocupa todo el alto disponible. */
+:host(.cover-viewer--fullscreen) {
+  flex: 1 1 auto;
+  height: 100%;
+  justify-content: center;
+  padding: 3.5rem 1rem 1.5rem;
+}
+
+:host(.cover-viewer--fullscreen) .cover-viewer__stage {
+  flex: 1 1 auto;
+  width: 100%;
+}
+
+:host(.cover-viewer--fullscreen) .cover-viewer__image {
+  height: calc(100dvh - 11rem);
+  max-width: 100%;
+}
