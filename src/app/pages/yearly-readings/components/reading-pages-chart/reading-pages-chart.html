@@ -1,16 +1,33 @@
 <!-- src/app/pages/yearly-readings/components/reading-pages-chart/reading-pages-chart.html -->
 @if (items().length > 0) {
-  <div class="chart" role="img" [attr.aria-label]="ariaLabel()">
-    <p class="chart__caption">
-      <span>Páginas por lectura</span>
-      <span>Máx. {{ maxPages() | thousands }} págs.</span>
-    </p>
+  <div class="chart">
+    <p class="chart__caption">Páginas por lectura</p>
 
-    <div #plot class="chart__plot" [style.gap.px]="gap()" (mouseleave)="hideTip()">
+    <div
+      #plot
+      class="chart__plot"
+      role="img"
+      [attr.aria-label]="ariaLabel()"
+      [style.gap.px]="gap()"
+      (mouseleave)="hideTip()"
+    >
+      <!--
+        Eje vertical: páginas que representa cada raya visible, escritas justo encima de su raya.
+        Va dentro del gráfico (sin columna propia) para no mover el inicio ni el final de las barras.
+      -->
+      <div class="chart__scale" aria-hidden="true">
+        @for (value of gridValues(); track $index; let i = $index) {
+          <span class="chart__scale-label" [style.bottom]="'calc(' + (i + 1) * 25 + '% + 2px)'">
+            {{ value | thousands }}
+          </span>
+        }
+      </div>
+
       @for (item of items(); track item.bar.id) {
         <!--
-          La columna ocupa todo el alto del gráfico: así hay una zona de hover amplia aunque la
-          barra sea baja o estrecha. Su ancho lo calcula el componente en píxeles enteros.
+          La columna ocupa todo el alto del gráfico: así hay una zona de hover/toque amplia aunque
+          la barra sea baja o estrecha. Su ancho lo calcula el componente en píxeles enteros.
+          Escritorio: la tarjeta sale al pasar el ratón. Móvil: sale al tocar la barra.
         -->
         <div
           class="chart__col"
@@ -19,15 +36,28 @@
           (mouseenter)="showTip(item.bar, $event)"
           (mousemove)="moveTip($event)"
           (mouseleave)="hideTip()"
+          (click)="toggleTip(item.bar, $event)"
         >
-          <div class="chart__bar" [style.height.%]="item.bar.heightPct"></div>
+          <div class="chart__bar" [style.height.%]="item.bar.heightPct">
+            <!-- Portada difuminada en la parte inferior de la barra (se funde hacia arriba con el color). -->
+            @if (item.bar.coverUrl) {
+              <img
+                class="chart__art"
+                [src]="item.bar.coverUrl"
+                alt=""
+                aria-hidden="true"
+                loading="lazy"
+                draggable="false"
+              />
+            }
+          </div>
         </div>
       }
     </div>
   </div>
 }
 
-<!-- Tarjeta del hover (la misma que la de la cronología de la home): portada a la izquierda; título, autor y fechas a la derecha. -->
+<!-- Tarjeta de la barra (la misma que la de la cronología de la home): portada a la izquierda; título, autor y fechas a la derecha. -->
 @if (tip(); as current) {
   <div
     class="chart__tip"
@@ -62,6 +92,12 @@
           <dt>Duración</dt>
           <dd>{{ current.bar.daysText }}</dd>
         </div>
+        @if (current.bar.pages > 0) {
+          <div>
+            <dt>Páginas</dt>
+            <dd>{{ current.bar.pages | thousands }}</dd>
+          </div>
+        }
         @if (current.bar.avgText) {
           <div>
             <dt>Media</dt>

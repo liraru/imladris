@@ -2,6 +2,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   ElementRef,
   LOCALE_ID,
   computed,
@@ -82,12 +83,14 @@ interface ChartTip {
 
 /**
  * Gráfico de barras con las páginas de cada lectura COMPLETA del año. Cada barra toma su color de
- * la portada (mismo cálculo que la cronología de la home), lleva la portada difuminada de fondo
- * y, al pasar el ratón, muestra la misma tarjeta que las barras de esa cronología.
+ * la portada (mismo cálculo que la cronología de la home), lleva la portada difuminada en su parte
+ * inferior y muestra la misma tarjeta que las barras de esa cronología: al pasar el ratón en
+ * escritorio y al tocar la barra en móvil.
  *
  * Ocupa el 100 % del ancho de su contenedor y no tiene márgenes laterales: así su primera barra
  * queda alineada con el borde izquierdo de la primera portada de la galería y su última barra con
- * el borde derecho de la última columna.
+ * el borde derecho de la última columna. Por eso el eje vertical no tiene columna propia: las
+ * páginas de cada raya se escriben sobre la propia raya, dentro del gráfico.
  */
 @Component({
   selector: 'app-reading-pages-chart',
@@ -95,10 +98,14 @@ interface ChartTip {
   templateUrl: './reading-pages-chart.html',
   styleUrl: './reading-pages-chart.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: {
+    '(document:click)': 'onDocumentClick($event)',
+  },
 })
 export class ReadingPagesChart {
   private readonly _locale = inject(LOCALE_ID);
   private readonly _document = inject(DOCUMENT);
+  private readonly _destroyRef = inject(DestroyRef);
 
   /** Lecturas del año, en el orden en que se quieren pintar. Solo se usan las que tienen fecha de fin. */
   readonly readings = input<YearlyReading[]>([]);
@@ -113,7 +120,7 @@ export class ReadingPagesChart {
   private readonly _colors = signal<Record<string, CoverColor>>({});
   private readonly _requestedColors = new Set<string>();
 
-  /** Tarjeta que se muestra al pasar el ratón por una barra (null = oculta). */
+  /** Tarjeta que se muestra al pasar el ratón (escritorio) o al tocar una barra (móvil); null = oculta. */
   protected readonly tip = signal<ChartTip | null>(null);
 
   protected readonly bars = computed<ChartBar[]>(() => {
@@ -162,11 +169,14 @@ export class ReadingPagesChart {
     this.bars().reduce((max, bar) => Math.max(max, bar.pages), 0),
   );
 
-  /** Fecha de fin de la primera y de la última barra tal como se pintan (extremos de la leyenda). */
-  protected readonly firstEndText = computed(() => this.bars()[0]?.endText ?? '');
-  protected readonly lastEndText = computed(
-    () => this.bars()[this.bars().length - 1]?.endText ?? '',
-  );
+  /**
+   * Páginas que representa cada raya visible del gráfico, de abajo arriba: 25 %, 50 % y 75 % del
+   * máximo (el 100 % es el borde superior y el 0 la línea base, que no llevan raya).
+   */
+  protected readonly gridValues = computed(() => {
+    const max = this.maxPages();
+    return [1, 2, 3].map((quarter) => Math.round((max * quarter) / 4));
+  });
 
   protected readonly ariaLabel = computed(
     () => `Gráfico con las páginas de las ${this.bars().length} lecturas completadas del año`,
@@ -246,13 +256,68 @@ export class ReadingPagesChart {
         }
       });
     });
+
+    // En móvil la tarjeta es `fixed`: al hacer scroll (de la página o de cualquier contenedor) se
+    // quedaría descolocada, así que se cierra.
+    const view = this._document.defaultView;
+    if (view) {
+      const onScroll = () => {
+        if (!this._canHover()) this.hideTip();
+      };
+      view.addEventListener('scroll', onScroll, { capture: true, passive: true });
+      this._destroyRef.onDestroy(() =>
+        view.removeEventListener('scroll', onScroll, { capture: true }),
+      );
+    }
   }
 
-  // ───────────── Tarjeta del hover (solo con ratón; en táctil no se muestra) ─────────────
+  // ───────────── Tarjeta de la barra ─────────────
 
+  /** true si el dispositivo tiene un puntero con hover real (ratón); en táctil la tarjeta sale al tocar. */
+  private _canHover(): boolean {
+    return this._document.defaultView?.matchMedia('(hover: hover)').matches ?? false;
+  }
+
+  /** Escritorio: la tarjeta aparece al pasar el ratón por la barra. */
   protected showTip(bar: ChartBar, event: MouseEvent): void {
-    if (!this._document.defaultView?.matchMedia('(hover: hover)').matches) return;
+    if (!this._canHover()) return;
+    this._placeTip(bar, event);
+  }
 
+  /**
+   * Móvil: tocar una barra muestra su tarjeta; tocar la misma barra otra vez la oculta. En
+   * escritorio no hace nada (ya sale con el hover).
+   */
+  protected toggleTip(bar: ChartBar, event: MouseEvent): void {
+    if (this._canHover()) return;
+
+    if (this.tip()?.bar.id === bar.id) {
+      this.hideTip();
+      return;
+    }
+    this._placeTip(bar, event);
+  }
+
+  /** La tarjeta sigue al ratón en horizontal (siempre dentro de la pantalla). */
+  protected moveTip(event: MouseEvent): void {
+    this.tip.update((tip) =>
+      tip ? { ...tip, left: this._tipLeft(event.clientX, tip.width) } : tip,
+    );
+  }
+
+  protected hideTip(): void {
+    this.tip.set(null);
+  }
+
+  /** Un toque fuera de las barras cierra la tarjeta (en móvil no hay `mouseleave` fiable). */
+  protected onDocumentClick(event: Event): void {
+    if (!this.tip()) return;
+    const target = event.target as Element | null;
+    if (target?.closest('.chart__col')) return;
+    this.hideTip();
+  }
+
+  private _placeTip(bar: ChartBar, event: MouseEvent): void {
     const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
     const viewportWidth = this._document.documentElement.clientWidth;
     const width = Math.min(TIP_WIDTH, viewportWidth - TIP_MARGIN * 2);
@@ -265,17 +330,6 @@ export class ReadingPagesChart {
       left: this._tipLeft(event.clientX, width),
       top: above ? rect.top - TIP_GAP : rect.bottom + TIP_GAP,
     });
-  }
-
-  /** La tarjeta sigue al ratón en horizontal (siempre dentro de la pantalla). */
-  protected moveTip(event: MouseEvent): void {
-    this.tip.update((tip) =>
-      tip ? { ...tip, left: this._tipLeft(event.clientX, tip.width) } : tip,
-    );
-  }
-
-  protected hideTip(): void {
-    this.tip.set(null);
   }
 
   private _tipLeft(pointerX: number, width: number): number {
