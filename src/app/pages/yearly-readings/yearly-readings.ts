@@ -1,3 +1,4 @@
+// src/app/pages/yearly-readings/yearly-readings.ts
 import {
   ChangeDetectionStrategy,
   Component,
@@ -34,6 +35,7 @@ import {
   ReadingProgressHistoryModal,
   ReadingProgressHistoryModalData,
 } from './components/reading-progress-history-modal/reading-progress-history-modal';
+import { ReadingPagesChart } from './components/reading-pages-chart/reading-pages-chart';
 import { AuthService } from '../../services/auth.service';
 import { DialogService } from '../../services/dialog.service';
 import { LibraryLookupService } from '../../services/library-lookup.service';
@@ -85,6 +87,7 @@ type SortDirection = 'asc' | 'desc';
     MatTooltipModule,
     ThousandsPipe,
     ReadingProgressBar,
+    ReadingPagesChart,
   ],
   selector: 'app-yearly-readings',
   styleUrl: './yearly-readings.css',
@@ -200,7 +203,10 @@ export class YearlyReadings implements OnInit {
     if (updated) await this.loadReadings(this.selectedYear());
   }
 
-  /** Se abre al clicar la tarjeta o desde "Ver detalle" del menú; "Editar" dentro de la ficha reenvía a la edición. */
+  /**
+   * Se abre al clicar la tarjeta o desde "Ver detalle" del menú; "Editar" dentro de la ficha
+   * reenvía a la edición.
+   */
   protected async openDetailModal(reading: YearlyReading): Promise<void> {
     let linkChanged = false;
 
