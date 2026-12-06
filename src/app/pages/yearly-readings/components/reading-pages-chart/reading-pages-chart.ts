@@ -82,8 +82,8 @@ interface ChartTip {
 
 /**
  * Gráfico de barras con las páginas de cada lectura COMPLETA del año. Cada barra toma su color de
- * la portada (mismo cálculo que la cronología de la home) y, al pasar el ratón, muestra la misma
- * tarjeta que las barras de esa cronología.
+ * la portada (mismo cálculo que la cronología de la home), lleva la portada difuminada de fondo
+ * y, al pasar el ratón, muestra la misma tarjeta que las barras de esa cronología.
  *
  * Ocupa el 100 % del ancho de su contenedor y no tiene márgenes laterales: así su primera barra
  * queda alineada con el borde izquierdo de la primera portada de la galería y su última barra con
@@ -160,6 +160,12 @@ export class ReadingPagesChart {
 
   protected readonly maxPages = computed(() =>
     this.bars().reduce((max, bar) => Math.max(max, bar.pages), 0),
+  );
+
+  /** Fecha de fin de la primera y de la última barra tal como se pintan (extremos de la leyenda). */
+  protected readonly firstEndText = computed(() => this.bars()[0]?.endText ?? '');
+  protected readonly lastEndText = computed(
+    () => this.bars()[this.bars().length - 1]?.endText ?? '',
   );
 
   protected readonly ariaLabel = computed(

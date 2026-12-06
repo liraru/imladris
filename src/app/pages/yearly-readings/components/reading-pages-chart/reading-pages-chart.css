@@ -15,10 +15,6 @@
 }
 
 .chart__caption {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 1rem;
   margin: 0 0 0.6rem;
   font-size: 0.72rem;
   letter-spacing: 0.1em;
@@ -49,8 +45,11 @@
 .chart__bar {
   --bar-base: var(--bar-bg, var(--tl-bar-fallback));
 
+  position: relative;
   width: 100%;
   min-height: 2px;
+  /* `hidden` (y no `clip`): aquí no hay texto sticky y así se recorta también la portada. */
+  overflow: hidden;
   border-radius: 4px 4px 0 0;
   /* Degradado vertical a partir del color de la portada: más oscuro en la base, más vivo arriba. */
   background: linear-gradient(
@@ -59,14 +58,87 @@
     var(--bar-base) 55%,
     color-mix(in srgb, var(--bar-base) 78%, white) 100%
   );
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.18),
-    0 4px 10px -4px rgb(0 0 0 / 0.5);
+  box-shadow: 0 4px 10px -4px rgb(0 0 0 / 0.5);
   transition: filter 0.15s ease;
+}
+
+/*
+ * Portada difuminada al fondo de la barra, como en la cronología de la home: ocupa toda la barra y
+ * se funde (máscara) desde arriba, donde se ve más, hacia abajo, donde deja ver el color.
+ */
+.chart__art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 22%;
+  opacity: 0.9;
+  pointer-events: none;
+  -webkit-user-drag: none;
+  -webkit-mask-image: linear-gradient(to bottom, rgb(0 0 0 / 0.9) 0, transparent 100%);
+  mask-image: linear-gradient(to bottom, rgb(0 0 0 / 0.9) 0, transparent 100%);
+}
+
+/* Brillo fino en el borde superior, por encima de la portada. */
+.chart__bar::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.18);
+  pointer-events: none;
 }
 
 .chart__col:hover .chart__bar {
   filter: brightness(1.15);
+}
+
+/* ───────────── Extremos del eje y leyenda ───────────── */
+
+.chart__axis {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 0.35rem;
+  font-size: 0.7rem;
+  color: var(--text-muted);
+}
+
+.chart__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.5rem;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.chart__legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.chart__legend-item mat-icon {
+  width: 1rem;
+  height: 1rem;
+  font-size: 1rem;
+  color: var(--gold);
+}
+
+.chart__legend-swatch {
+  flex: none;
+  width: 0.7rem;
+  height: 1.1rem;
+  border-radius: 3px 3px 0 0;
+  background: linear-gradient(
+    to top,
+    color-mix(in srgb, var(--gold) 55%, black) 0%,
+    var(--gold) 55%,
+    color-mix(in srgb, var(--gold) 78%, white) 100%
+  );
 }
 
 /* ───────────── Tarjeta del hover (idéntica a `.timeline__tip` de la cronología) ───────────── */

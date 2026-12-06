@@ -74,6 +74,12 @@
         </p>
       </div>
 
+      <!-- Gráfico de páginas por lectura completa. No sale en la imagen descargable. -->
+      <app-reading-pages-chart
+        [readings]="sortedReadings()"
+        [style.display]="capturing() ? 'none' : null"
+      />
+
       <div class="shelf">
         @for (reading of sortedReadings(); track reading.id) {
           <article class="book" (click)="openDetailModal(reading)">

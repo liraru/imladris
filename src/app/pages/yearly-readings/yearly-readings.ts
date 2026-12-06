@@ -1,3 +1,4 @@
+// src/app/pages/yearly-readings/yearly-readings.ts
 import {
   ChangeDetectionStrategy,
   Component,
@@ -34,6 +35,7 @@ import {
   ReadingProgressHistoryModal,
   ReadingProgressHistoryModalData,
 } from './components/reading-progress-history-modal/reading-progress-history-modal';
+import { ReadingPagesChart } from './components/reading-pages-chart/reading-pages-chart';
 import { AuthService } from '../../services/auth.service';
 import { CoverViewerService } from '../../services/cover-viewer.service';
 import { DialogService } from '../../services/dialog.service';
@@ -86,6 +88,7 @@ type SortDirection = 'asc' | 'desc';
     MatTooltipModule,
     ThousandsPipe,
     ReadingProgressBar,
+    ReadingPagesChart,
   ],
   selector: 'app-yearly-readings',
   styleUrl: './yearly-readings.css',

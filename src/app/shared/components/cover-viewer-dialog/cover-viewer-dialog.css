@@ -1,4 +1,9 @@
+/* src/app/shared/components/cover-viewer-dialog/cover-viewer-dialog.css */
 :host {
+  /* Alto máximo y ancho máximo de la portada (escritorio). En móvil se redefinen más abajo. */
+  --cover-height: min(75vh, 44rem);
+  --cover-max-width: calc(95vw - 3rem);
+
   position: relative;
   display: flex;
   flex-direction: column;
@@ -25,16 +30,36 @@
   max-width: 100%;
 }
 
+/*
+ * Antes de conocer la proporción de la imagen (mientras carga) se limita por alto y ancho máximos.
+ * El borde, el redondeado y la sombra se pintan sobre la propia caja del <img>, así que esa caja
+ * tiene que medir lo mismo que la imagen: de ahí la variante `--sized`.
+ */
 .cover-viewer__image {
   display: block;
-  height: min(75vh, 44rem);
   width: auto;
-  max-width: calc(95vw - 3rem);
-  object-fit: contain;
+  height: auto;
+  max-width: var(--cover-max-width);
+  max-height: var(--cover-height);
   border-radius: var(--mat-sys-corner-medium, 10px);
   box-shadow:
     0 20px 40px -12px rgba(0, 0, 0, 0.65),
     0 0 0 1px color-mix(in srgb, white 10%, transparent);
+}
+
+/*
+ * Con la proporción conocida, la caja se calcula a partir de ella: el ancho es el menor entre el
+ * disponible y `alto máximo × proporción`, y el alto sale de la proporción. Así la caja (y su
+ * marco) coincide exactamente con la imagen, sin espacio vacío arriba/abajo ni a los lados, y las
+ * portadas pequeñas siguen ampliándose hasta el alto máximo.
+ */
+.cover-viewer__image--sized {
+  width: min(var(--cover-max-width), calc(var(--cover-height) * var(--cover-ratio)));
+  height: auto;
+  max-width: none;
+  max-height: none;
+  aspect-ratio: var(--cover-ratio);
+  object-fit: fill;
 }
 
 .cover-viewer__error {
@@ -77,6 +102,9 @@
 
 /* Móvil: pantalla completa, la portada ocupa todo el alto disponible. */
 :host(.cover-viewer--fullscreen) {
+  --cover-height: calc(100dvh - 11rem);
+  --cover-max-width: 100%;
+
   flex: 1 1 auto;
   height: 100%;
   justify-content: center;
@@ -86,9 +114,4 @@
 :host(.cover-viewer--fullscreen) .cover-viewer__stage {
   flex: 1 1 auto;
   width: 100%;
-}
-
-:host(.cover-viewer--fullscreen) .cover-viewer__image {
-  height: calc(100dvh - 11rem);
-  max-width: 100%;
 }
