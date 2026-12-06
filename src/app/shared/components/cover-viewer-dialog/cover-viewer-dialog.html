@@ -1,3 +1,4 @@
+<!-- src/app/shared/components/cover-viewer-dialog/cover-viewer-dialog.html -->
 <button
   mat-icon-button
   type="button"
@@ -17,8 +18,11 @@
   } @else {
     <img
       class="cover-viewer__image"
+      [class.cover-viewer__image--sized]="ratio() !== null"
+      [style.--cover-ratio]="ratio()"
       [src]="data.coverUrl"
       [alt]="'Portada de ' + data.title"
+      (load)="onImageLoad($event)"
       (error)="failed.set(true)"
     />
   }

@@ -15,10 +15,6 @@
 }
 
 .chart__caption {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 1rem;
   margin: 0 0 0.6rem;
   font-size: 0.72rem;
   letter-spacing: 0.1em;
@@ -27,14 +23,40 @@
 }
 
 .chart__plot {
+  position: relative;
   display: flex;
   align-items: flex-end;
   width: 100%;
   height: 9rem;
   border-bottom: 1px solid var(--panel-border);
-  /* Cuatro líneas de referencia muy tenues. */
+  /*
+   * Tres rayas muy tenues, al 25 %, 50 % y 75 % del máximo (la raya de cada tesela se dibuja en su
+   * borde inferior). Los números de `.chart__scale` se colocan sobre estas mismas posiciones.
+   */
   background-image: linear-gradient(to top, var(--tl-line) 1px, transparent 1px);
   background-size: 100% 25%;
+}
+
+/* ───────────── Eje vertical (números sobre cada raya) ───────────── */
+
+.chart__scale {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.chart__scale-label {
+  position: absolute;
+  left: 0.35rem;
+  font-size: 0.65rem;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+  /* Legible también cuando una barra alta pasa por detrás. */
+  text-shadow:
+    0 0 3px rgb(0 0 0 / 0.9),
+    0 0 6px rgb(0 0 0 / 0.7);
 }
 
 /* El ancho (flex-basis) lo fija el componente en píxeles enteros; el CSS solo es el plan B. */
@@ -46,11 +68,22 @@
   align-items: flex-end;
 }
 
+/* Táctil: las columnas se tocan para ver la tarjeta; sin destello gris al pulsar. */
+@media (hover: none) {
+  .chart__col {
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+
 .chart__bar {
   --bar-base: var(--bar-bg, var(--tl-bar-fallback));
 
+  position: relative;
   width: 100%;
   min-height: 2px;
+  /* `hidden` (y no `clip`): aquí no hay texto sticky y así se recorta también la portada. */
+  overflow: hidden;
   border-radius: 4px 4px 0 0;
   /* Degradado vertical a partir del color de la portada: más oscuro en la base, más vivo arriba. */
   background: linear-gradient(
@@ -59,17 +92,46 @@
     var(--bar-base) 55%,
     color-mix(in srgb, var(--bar-base) 78%, white) 100%
   );
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.18),
-    0 4px 10px -4px rgb(0 0 0 / 0.5);
+  box-shadow: 0 4px 10px -4px rgb(0 0 0 / 0.5);
   transition: filter 0.15s ease;
+}
+
+/*
+ * Portada difuminada en la parte INFERIOR de la barra, como en la cronología de la home.
+ *
+ * Se escala la portada ENTERA al ancho de la barra (alto automático) y se ancla abajo, para que se
+ * reconozca como miniatura; con `object-fit: cover` a todo el alto de la barra solo se vería una
+ * tira central casi ilegible, porque las barras son estrechas. La máscara funde el borde superior
+ * de la imagen con el color de la barra; en las barras bajas la imagen se recorta por arriba.
+ */
+.chart__art {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: auto;
+  opacity: 0.95;
+  pointer-events: none;
+  -webkit-user-drag: none;
+  -webkit-mask-image: linear-gradient(to top, #000 0, #000 45%, transparent 100%);
+  mask-image: linear-gradient(to top, #000 0, #000 45%, transparent 100%);
+}
+
+/* Brillo fino en el borde superior, por encima de la portada. */
+.chart__bar::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.18);
+  pointer-events: none;
 }
 
 .chart__col:hover .chart__bar {
   filter: brightness(1.15);
 }
 
-/* ───────────── Tarjeta del hover (idéntica a `.timeline__tip` de la cronología) ───────────── */
+/* ───────────── Tarjeta de la barra (idéntica a `.timeline__tip` de la cronología) ───────────── */
 
 .chart__tip {
   position: fixed;
