@@ -1,0 +1,32 @@
+<button
+  mat-icon-button
+  type="button"
+  class="cover-viewer__close"
+  aria-label="Cerrar"
+  (click)="close()"
+>
+  <mat-icon>close</mat-icon>
+</button>
+
+<div class="cover-viewer__stage">
+  @if (failed()) {
+    <div class="cover-viewer__error">
+      <mat-icon>broken_image</mat-icon>
+      <p>No se ha podido cargar la portada.</p>
+    </div>
+  } @else {
+    <img
+      class="cover-viewer__image"
+      [src]="data.coverUrl"
+      [alt]="'Portada de ' + data.title"
+      (error)="failed.set(true)"
+    />
+  }
+</div>
+
+<div class="cover-viewer__caption">
+  <h2 class="cover-viewer__title">{{ data.title }}</h2>
+  @if (data.subtitle) {
+    <p class="cover-viewer__subtitle">{{ data.subtitle }}</p>
+  }
+</div>

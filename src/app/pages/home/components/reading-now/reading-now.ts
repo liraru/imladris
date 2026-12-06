@@ -20,6 +20,7 @@ import { firstValueFrom } from 'rxjs';
 import { ROUTES } from '@shared/constants';
 import { YearlyReading } from '@shared/models';
 import { AuthService } from '../../../../services/auth.service';
+import { CoverViewerService } from '../../../../services/cover-viewer.service';
 import { LibraryLookupService } from '../../../../services/library-lookup.service';
 import { ReadingDailyChart } from '../../../../shared/components/reading-daily-chart/reading-daily-chart';
 import {
@@ -68,6 +69,7 @@ interface ReadingNowView {
 export class ReadingNow {
   private readonly _dialog = inject(MatDialog);
   private readonly _libraryLookup = inject(LibraryLookupService);
+  private readonly _coverViewer = inject(CoverViewerService);
 
   protected readonly authService = inject(AuthService);
   protected readonly ROUTES = ROUTES;
@@ -169,6 +171,15 @@ export class ReadingNow {
   /** Opción "Ver en biblioteca" del menú: busca la lectura por título y autor y abre su ficha. */
   protected async openInLibrary(reading: YearlyReading): Promise<void> {
     await this._libraryLookup.openFromReading(reading);
+  }
+
+  /** Opción "Ver portada" del menú de la tarjeta: abre el visor de portada de la lectura. */
+  protected viewCover(reading: YearlyReading): void {
+    this._coverViewer.open({
+      coverUrl: reading.coverUrl,
+      title: reading.title,
+      subtitle: reading.authors.join(', '),
+    });
   }
 
   /** Opción "Añadir" del menú de la tarjeta: abre la modal de registro de avance de la lectura. */
