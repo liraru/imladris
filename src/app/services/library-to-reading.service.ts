@@ -9,6 +9,7 @@ import {
   PagesPromptModal,
   PagesPromptModalData,
 } from '../shared/components/pages-prompt-modal/pages-prompt-modal';
+import { DialogService } from './dialog.service';
 import { LibraryLink, LibraryLookupService } from './library-lookup.service';
 import { ReadingPlanService } from './reading-plan.service';
 import { YearlyReadingService } from './yearly-reading.service';
@@ -54,25 +55,55 @@ function todayString(): string {
   return `${y}-${m}-${d}`;
 }
 
+/**
+ * Normaliza un título para detectar duplicados: sin tildes, en minúsculas y sin espacios ni
+ * signos ("Atelier of Witch Hat: Vol.4" y "Atelier of Witch Hat - Vol. 4" dan el mismo resultado).
+ */
+function normalizeTitle(title: string): string {
+  const normalized = title
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]/gu, '');
+  return normalized || title.trim().toLowerCase();
+}
+
 /** Envía elementos de la biblioteca al plan de lectura o a Lecturas anuales. */
 @Injectable({ providedIn: 'root' })
 export class LibraryToReadingService {
   private readonly _dialog = inject(MatDialog);
+  private readonly _dialogs = inject(DialogService);
   private readonly _snackBar = inject(MatSnackBar);
   private readonly _readingPlanSrv = inject(ReadingPlanService);
   private readonly _yearlyReadingSrv = inject(YearlyReadingService);
   private readonly _libraryLookup = inject(LibraryLookupService);
 
   /**
-   * Añade el elemento al final de la cola del plan de lectura.
+   * Añade el elemento al final de la cola del plan de lectura. Si ya está en la lista (mismo
+   * título normalizado), pide confirmación antes de añadirlo de nuevo.
    * Devuelve `true` si se ha añadido.
    */
   async sendToReadingPlan(source: LibrarySendSource): Promise<boolean> {
-    const pages = await this._resolvePages(source, 'el plan de lectura');
-    if (pages === null) return false;
-
     try {
       const queue = await this._readingPlanSrv.getAll();
+
+      // La confirmación va antes de pedir las páginas, para no preguntar de más si se cancela.
+      const titleKey = normalizeTitle(source.title);
+      const alreadyInPlan = queue.some((item) => normalizeTitle(item.title) === titleKey);
+      if (alreadyInPlan) {
+        const confirmed = await this._dialogs.confirm({
+          title: 'Ya está en el plan de lectura',
+          message: `«${source.title}» ya está en tu plan de lectura.\n\n¿Quieres añadirlo de nuevo?`,
+          confirmText: 'Añadir de todos modos',
+          cancelText: 'Cancelar',
+          confirmColor: 'tertiary',
+        });
+        if (!confirmed) return false;
+      }
+
+      const pages = await this._resolvePages(source, 'el plan de lectura');
+      if (pages === null) return false;
+
       const order = queue.reduce((max, item) => Math.max(max, item.order), -1) + 1;
       await this._readingPlanSrv.create({
         title: source.title,
