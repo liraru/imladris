@@ -35,6 +35,23 @@ const TIP_MARGIN = 8;
 const TIP_GAP = 8;
 const TIP_EST_HEIGHT = 280;
 
+/** Nº máximo de rayas del eje vertical. */
+const MAX_GRID_LINES = 4;
+
+/**
+ * Si la lectura con más páginas supera en más de este factor a la segunda, el eje se corta por
+ * encima de la segunda y la barra gigante se dibuja truncada (con su cifra visible).
+ */
+const CAP_RATIO = 1.8;
+
+/** Miniaturas de portada en la punta de las barras: columna mínima para mostrarlas y anchos (px CSS). */
+const THUMB_MIN_COLUMN = 24;
+const THUMB_MAX_WIDTH = 36;
+const THUMB_SIDE_PADDING = 4;
+
+/** Ancho mínimo (px CSS) de un grupo de mes para escribir su nombre debajo. */
+const MONTH_LABEL_MIN_WIDTH = 20;
+
 const MS_PER_DAY = 86_400_000;
 
 /** yyyy-MM-dd → nº de día absoluto (días desde 1970, sin influencia de zonas horarias). */
@@ -48,14 +65,31 @@ function dayToDate(day: number): Date {
   return new Date(day * MS_PER_DAY);
 }
 
+/**
+ * Paso "redondo" (1, 2 o 5 × 10ⁿ) más pequeño con el que `target` cabe en `MAX_GRID_LINES` rayas
+ * o menos.
+ */
+function niceStep(target: number): number {
+  if (target <= 0) return 1;
+  const exponent = Math.floor(Math.log10(target));
+  for (const e of [exponent - 1, exponent, exponent + 1]) {
+    for (const multiplier of [1, 2, 5]) {
+      const step = multiplier * 10 ** e;
+      if (Math.ceil(target / step) <= MAX_GRID_LINES) return step;
+    }
+  }
+  return 10 ** (exponent + 1);
+}
+
 interface ChartBar {
   id: number;
   title: string;
   authors: string;
   coverUrl: string;
   pages: number;
-  /** Altura de la barra (%) respecto a la lectura con más páginas. */
-  heightPct: number;
+  /** Mes de la fecha de fin (yyyy-MM) y su nombre abreviado, para las marcas bajo el gráfico. */
+  monthKey: string;
+  monthLabel: string;
   /** Textos para la tarjeta del hover (los mismos que en la cronología de la home). */
   startText: string;
   endText: string;
@@ -71,6 +105,31 @@ interface ChartItem {
   width: number | null;
   /** Color sacado de la portada (null mientras se calcula). */
   color: CoverColor | null;
+  /** Altura de la barra (%) respecto al máximo del eje. */
+  heightPct: number;
+  /** true si la lectura supera el máximo del eje (barra cortada). */
+  truncated: boolean;
+}
+
+interface ChartAxis {
+  /** Páginas que representa el borde superior del gráfico. */
+  max: number;
+  /** Páginas de cada raya, de abajo arriba (la última coincide con `max`). */
+  values: number[];
+  /** true si el eje se ha cortado por encima de la segunda lectura más larga. */
+  capped: boolean;
+}
+
+interface ChartAverage {
+  value: number;
+  /** Posición de la línea (%) sobre el alto del gráfico. */
+  pct: number;
+}
+
+interface ChartMonth {
+  label: string;
+  /** Ancho (px CSS) del grupo: columnas del mes + separaciones entre ellas. */
+  width: number;
 }
 
 interface ChartTip {
@@ -83,9 +142,15 @@ interface ChartTip {
 
 /**
  * Gráfico de barras con las páginas de cada lectura COMPLETA del año. Cada barra toma su color de
- * la portada (mismo cálculo que la cronología de la home), lleva la portada difuminada en su parte
- * inferior y muestra la misma tarjeta que las barras de esa cronología: al pasar el ratón en
- * escritorio y al tocar la barra en móvil.
+ * la portada (mismo cálculo que la cronología de la home) y muestra la misma tarjeta que las
+ * barras de esa cronología: al pasar el ratón en escritorio y al tocar la barra en móvil.
+ *
+ * · Eje con números redondos. Si una lectura destaca muchísimo sobre el resto, el eje se corta y
+ *   esa barra se dibuja truncada con su cifra encima.
+ * · Línea de media de páginas por lectura.
+ * · Con columnas suficientemente anchas, la portada va como miniatura en la punta de la barra; si
+ *   no caben, la portada va difuminada dentro de la barra.
+ * · Marcas de mes bajo la base, según la fecha de fin de cada lectura.
  *
  * Ocupa el 100 % del ancho de su contenedor y no tiene márgenes laterales: así su primera barra
  * queda alineada con el borde izquierdo de la primera portada de la galería y su última barra con
@@ -125,7 +190,6 @@ export class ReadingPagesChart {
 
   protected readonly bars = computed<ChartBar[]>(() => {
     const completed = this.readings().filter((reading) => !!reading.endDate);
-    const maxPages = completed.reduce((max, reading) => Math.max(max, reading.pages ?? 0), 0);
 
     return completed.map((reading) => {
       const pages = reading.pages ?? 0;
@@ -152,10 +216,10 @@ export class ReadingPagesChart {
         authors,
         coverUrl: reading.coverUrl,
         pages,
-        heightPct:
-          maxPages > 0
-            ? Math.max(MIN_BAR_HEIGHT_PCT, (pages / maxPages) * 100)
-            : MIN_BAR_HEIGHT_PCT,
+        monthKey: (reading.endDate as string).slice(0, 7),
+        monthLabel: formatDate(dayToDate(end), 'MMM', this._locale, 'UTC')
+          .replace('.', '')
+          .slice(0, 3),
         startText,
         endText,
         daysText,
@@ -165,17 +229,38 @@ export class ReadingPagesChart {
     });
   });
 
-  protected readonly maxPages = computed(() =>
-    this.bars().reduce((max, bar) => Math.max(max, bar.pages), 0),
-  );
-
   /**
-   * Páginas que representa cada raya visible del gráfico, de abajo arriba: 25 %, 50 % y 75 % del
-   * máximo (el 100 % es el borde superior y el 0 la línea base, que no llevan raya).
+   * Eje vertical con números redondos. Si la lectura más larga supera en más de `CAP_RATIO` a la
+   * segunda, el eje se corta un poco por encima de la segunda y la más larga se dibuja truncada;
+   * si no, el eje llega hasta la más larga.
    */
-  protected readonly gridValues = computed(() => {
-    const max = this.maxPages();
-    return [1, 2, 3].map((quarter) => Math.round((max * quarter) / 4));
+  protected readonly axis = computed<ChartAxis>(() => {
+    const pages = this.bars()
+      .map((bar) => bar.pages)
+      .filter((value) => value > 0)
+      .sort((a, b) => b - a);
+    if (pages.length === 0) return { max: 0, values: [], capped: false };
+
+    const top = pages[0];
+    const second = pages[1] ?? top;
+    const capped = pages.length > 1 && top > second * CAP_RATIO;
+
+    const target = capped ? second * 1.1 : top;
+    const step = niceStep(target);
+    const max = Math.max(step, Math.ceil(target / step) * step);
+    const values = Array.from({ length: Math.round(max / step) }, (_, i) => (i + 1) * step);
+
+    return { max, values, capped };
+  });
+
+  /** Media de páginas por lectura (solo con 2 o más lecturas con páginas). */
+  protected readonly average = computed<ChartAverage | null>(() => {
+    const withPages = this.bars().filter((bar) => bar.pages > 0);
+    const axis = this.axis();
+    if (withPages.length < 2 || axis.max <= 0) return null;
+
+    const value = Math.round(withPages.reduce((sum, bar) => sum + bar.pages, 0) / withPages.length);
+    return { value, pct: Math.min(100, (value / axis.max) * 100) };
   });
 
   protected readonly ariaLabel = computed(
@@ -214,15 +299,61 @@ export class ReadingPagesChart {
     );
   });
 
+  /**
+   * Ancho (px CSS) de las miniaturas de portada en la punta de las barras; 0 = no se muestran
+   * (las columnas son demasiado estrechas y la portada va difuminada dentro de la barra).
+   */
+  protected readonly thumbWidth = computed(() => {
+    const widths = this.colWidths();
+    if (widths.length === 0) return 0;
+
+    const narrowest = Math.min(...widths);
+    if (narrowest < THUMB_MIN_COLUMN) return 0;
+    return Math.min(THUMB_MAX_WIDTH, Math.floor(narrowest) - THUMB_SIDE_PADDING);
+  });
+
   protected readonly items = computed<ChartItem[]>(() => {
     const colors = this._colors();
     const widths = this.colWidths();
+    const axis = this.axis();
+
     return this.bars().map((bar, index) => ({
       bar,
       width: widths[index] ?? null,
       // Sin portada se usa un color estable derivado del título; con portada, el suyo cuando
       // está calculado (null mientras tanto: la barra se pinta con el color neutro).
       color: bar.coverUrl ? (colors[bar.coverUrl] ?? null) : fallbackCoverColor(bar.title),
+      heightPct:
+        bar.pages > 0 && axis.max > 0
+          ? Math.min(100, Math.max(MIN_BAR_HEIGHT_PCT, (bar.pages / axis.max) * 100))
+          : MIN_BAR_HEIGHT_PCT,
+      truncated: axis.max > 0 && bar.pages > axis.max,
+    }));
+  });
+
+  /**
+   * Marcas de mes bajo el gráfico: las lecturas consecutivas con el mismo mes de fin forman un
+   * grupo cuyo ancho es el de sus columnas más las separaciones. El nombre solo se escribe si cabe.
+   */
+  protected readonly months = computed<ChartMonth[]>(() => {
+    const items = this.items();
+    if (items.length === 0 || items.some((item) => item.width === null)) return [];
+
+    const gap = this.gap();
+    const groups: { key: string; label: string; width: number }[] = [];
+    for (const item of items) {
+      const width = item.width ?? 0;
+      const last = groups[groups.length - 1];
+      if (last && last.key === item.bar.monthKey) {
+        last.width += gap + width;
+      } else {
+        groups.push({ key: item.bar.monthKey, label: item.bar.monthLabel, width });
+      }
+    }
+
+    return groups.map((group) => ({
+      label: group.width >= MONTH_LABEL_MIN_WIDTH ? group.label : '',
+      width: group.width,
     }));
   });
 
