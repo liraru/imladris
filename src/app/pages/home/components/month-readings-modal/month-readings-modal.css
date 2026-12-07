@@ -1,0 +1,231 @@
+/* src/app/pages/home/components/month-readings-modal/month-readings-modal.css */
+:host {
+  /*
+   * Las modales se pintan en el overlay de Material, fuera de la home: las variables propias de la
+   * app (--gold, --text-muted, --panel-border) pueden no estar disponibles, así que se definen
+   * aquí con respaldo en tokens de Material.
+   */
+  --mr-accent: var(--gold, var(--mat-sys-primary));
+  --mr-muted: var(--text-muted, var(--mat-sys-on-surface-variant));
+  --mr-border: var(--panel-border, var(--mat-sys-outline-variant));
+
+  /* Ancho de cada tarjeta y separación entre ellas (las tarjetas no se estiran: se centran). */
+  --mr-card-width: 9.5rem;
+  --mr-gap-x: 1.25rem;
+  --mr-gap-y: 1.5rem;
+
+  position: relative;
+  display: block;
+}
+
+/* Cabecera centrada; el botón de cerrar va fijo arriba a la derecha. */
+.month-readings__header {
+  padding: 1.25rem 3.5rem 0.25rem;
+  text-align: center;
+}
+
+.month-readings__heading {
+  min-width: 0;
+}
+
+.month-readings__kicker {
+  margin: 0;
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--mr-accent);
+}
+
+.month-readings__title {
+  margin: 0.15rem 0 0;
+  font-family: 'Fraunces', serif;
+  font-style: italic;
+  font-size: 1.5rem;
+  line-height: 1.2;
+}
+
+.month-readings__summary {
+  margin: 0.3rem 0 0;
+  font-size: 0.85rem;
+  color: var(--mr-muted);
+}
+
+.month-readings__close {
+  position: absolute;
+  top: 0.75rem;
+  right: 0.75rem;
+  z-index: 1;
+}
+
+.month-readings__content {
+  padding: 1rem 1.5rem 0.5rem;
+}
+
+.month-readings__state {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 12rem;
+}
+
+.month-readings__message {
+  margin: 0;
+  text-align: center;
+  color: var(--mr-muted);
+}
+
+/* ───────────── Galería ───────────── */
+
+/*
+ * Flex con salto de línea y centrado (no una rejilla con columnas): así, con pocos libros —o con
+ * una última fila incompleta— las tarjetas quedan centradas y la modal no se ve desequilibrada.
+ */
+.month-readings__gallery {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--mr-gap-y) var(--mr-gap-x);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.month-readings__card {
+  flex: 0 0 var(--mr-card-width);
+  display: flex;
+  flex-direction: column;
+  width: var(--mr-card-width);
+  min-width: 0;
+}
+
+.month-readings__cover {
+  position: relative;
+  aspect-ratio: 2 / 3;
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--mat-sys-surface-container-high);
+  box-shadow:
+    0 10px 24px -10px rgb(0 0 0 / 0.7),
+    0 0 0 1px color-mix(in srgb, white 8%, transparent);
+}
+
+.month-readings__cover img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.month-readings__placeholder {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  color: var(--mr-muted);
+}
+
+.month-readings__placeholder mat-icon {
+  width: 2.5rem;
+  height: 2.5rem;
+  font-size: 2.5rem;
+}
+
+/*
+ * Píldora oscura semitransparente con texto blanco: se lee sobre cualquier portada (clara u
+ * oscura) y no depende de variables de color de la app. El check va en dorado.
+ */
+.month-readings__badge {
+  position: absolute;
+  left: 0.45rem;
+  bottom: 0.45rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0.2rem 0.6rem 0.2rem 0.4rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1;
+  color: #fff;
+  background: rgb(0 0 0 / 0.78);
+  border: 1px solid color-mix(in srgb, var(--mr-accent) 70%, transparent);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.5);
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+}
+
+.month-readings__badge mat-icon {
+  width: 0.95rem;
+  height: 0.95rem;
+  font-size: 0.95rem;
+  line-height: 0.95rem;
+  color: var(--mr-accent);
+}
+
+.month-readings__book-title {
+  display: -webkit-box;
+  margin: 0.6rem 0 0;
+  overflow: hidden;
+  font-size: 0.88rem;
+  font-weight: 600;
+  line-height: 1.25;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.month-readings__author {
+  margin: 0.15rem 0 0;
+  overflow: hidden;
+  font-size: 0.78rem;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--mr-muted);
+}
+
+.month-readings__facts {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  margin: 0.55rem 0 0;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--mr-border);
+}
+
+.month-readings__fact {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.74rem;
+}
+
+.month-readings__fact dt {
+  color: var(--mr-muted);
+}
+
+.month-readings__fact dd {
+  margin: 0;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* Móvil: dos portadas por fila (una sola queda centrada). */
+@media (max-width: 767px) {
+  :host {
+    --mr-gap-x: 1rem;
+    --mr-card-width: calc((100% - var(--mr-gap-x)) / 2);
+  }
+
+  .month-readings__header {
+    padding: 1rem 3.5rem 0.25rem;
+  }
+
+  .month-readings__close {
+    top: calc(0.5rem + env(safe-area-inset-top, 0px));
+    right: 0.5rem;
+  }
+
+  .month-readings__content {
+    padding: 0.75rem 1rem 0.5rem;
+  }
+}
