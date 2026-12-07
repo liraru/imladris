@@ -11,17 +11,24 @@ import {
   viewChild,
 } from '@angular/core';
 import { formatDate, formatNumber } from '@angular/common';
+import { MatDialog } from '@angular/material/dialog';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { AuthService } from '../../../../services/auth.service';
 import { ReadingProgressService } from '../../../../services/reading-progress.service';
 import { toDateString } from '../../utils/date.utils';
+import {
+  MonthReadingsModal,
+  MonthReadingsModalData,
+} from '../month-readings-modal/month-readings-modal';
 
 interface MonthBar {
   /** yyyy-MM */
   key: string;
   /** Abreviatura del mes (Ene, Feb…). */
   label: string;
+  /** Mes y año con la primera letra en mayúscula (p. ej. "Noviembre 2026"). */
+  title: string;
   /** Primera línea: páginas leídas; segunda: mes y año. */
   tooltip: string;
   pages: number;
@@ -71,6 +78,7 @@ function capitalize(value: string): string {
 export class PagesByMonth {
   private readonly _service = inject(ReadingProgressService);
   private readonly _authService = inject(AuthService);
+  private readonly _dialog = inject(MatDialog);
   private readonly _locale = inject(LOCALE_ID);
 
   /**
@@ -166,6 +174,19 @@ export class PagesByMonth {
     });
   }
 
+  /** Clic (o Enter/Espacio) en una barra: abre la galería de libros leídos ese mes. */
+  protected openMonth(month: MonthBar): void {
+    // Un mes sin páginas no tiene libros que mostrar.
+    if (month.pages <= 0) return;
+
+    this._dialog.open<MonthReadingsModal, MonthReadingsModalData>(MonthReadingsModal, {
+      data: { monthKey: month.key, title: month.title },
+      width: '760px',
+      maxWidth: '95vw',
+      autoFocus: false,
+    });
+  }
+
   private async _load(isAdmin: boolean): Promise<void> {
     const requestId = ++this._requestId;
     try {
@@ -197,15 +218,19 @@ export class PagesByMonth {
 
       const max = Math.max(0, ...bars.map((bar) => bar.pages));
       this.months.set(
-        bars.map(({ date, key, pages }) => ({
-          key,
-          label: MONTH_LABELS[date.getMonth()],
-          // El tooltip sale del mismo `pages` con el que se calcula la altura de la barra.
-          tooltip: this._tooltip(date, pages),
-          pages,
-          heightPct: pages > 0 && max > 0 ? Math.max(MIN_BAR_PCT, (pages / max) * 100) : 0,
-          isCurrent: key === currentKey,
-        })),
+        bars.map(({ date, key, pages }) => {
+          const title = capitalize(formatDate(date, 'MMMM y', this._locale));
+          return {
+            key,
+            label: MONTH_LABELS[date.getMonth()],
+            title,
+            // El tooltip sale del mismo `pages` con el que se calcula la altura de la barra.
+            tooltip: this._tooltip(title, pages),
+            pages,
+            heightPct: pages > 0 && max > 0 ? Math.max(MIN_BAR_PCT, (pages / max) * 100) : 0,
+            isCurrent: key === currentKey,
+          };
+        }),
       );
       this.error.set(null);
     } catch (err) {
@@ -218,12 +243,11 @@ export class PagesByMonth {
   }
 
   /** Primera línea: páginas leídas; segunda: mes y año. */
-  private _tooltip(date: Date, pages: number): string {
-    const monthName = capitalize(formatDate(date, 'MMMM y', this._locale));
+  private _tooltip(monthTitle: string, pages: number): string {
     const text =
       pages > 0
         ? `${formatNumber(pages, this._locale, '1.0-0')} página${pages === 1 ? '' : 's'} leída${pages === 1 ? '' : 's'}`
         : 'Sin páginas leídas';
-    return `${text}\n${monthName}`;
+    return `${text}\n${monthTitle}`;
   }
 }

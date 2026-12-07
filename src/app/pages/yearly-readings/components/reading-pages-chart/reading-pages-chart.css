@@ -1,88 +1,143 @@
 /* src/app/pages/yearly-readings/components/reading-pages-chart/reading-pages-chart.css */
 :host {
+  /* Líneas del gráfico y de la tarjeta, con respaldo propio. */
+  --chart-line: color-mix(in srgb, var(--mat-sys-on-surface) 12%, transparent);
+  --chart-line-strong: color-mix(in srgb, var(--mat-sys-on-surface) 22%, transparent);
+  --chart-muted: var(--text-muted, var(--mat-sys-on-surface-variant));
+  --chart-accent: var(--gold, var(--mat-sys-primary));
+
   display: block;
-  --tl-line: color-mix(in srgb, var(--mat-sys-on-surface) 7%, transparent);
-  --tl-bar-fallback: var(--mat-sys-surface-container-high);
 }
 
-/*
- * Sin padding ni margen lateral: el gráfico mide exactamente lo mismo que la galería (`.shelf`),
- * de modo que empieza donde empieza la primera portada y acaba donde acaba la última columna.
- */
 .chart {
-  width: 100%;
-  margin-bottom: 2.5rem;
+  margin-bottom: 2rem;
 }
 
 .chart__caption {
-  margin: 0 0 0.6rem;
-  font-size: 0.72rem;
-  letter-spacing: 0.1em;
+  margin: 0 0 0.75rem;
+  font-size: 0.75rem;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: var(--text-muted);
+  color: var(--chart-muted);
 }
 
+/* ───────────── Zona de barras ───────────── */
+
+/*
+ * El margen superior deja sitio a las miniaturas de portada (1,5 × su ancho) que sobresalen por
+ * encima de la barra más alta, y, si hay barra truncada, a su cifra. `--thumb-w` lo fija el
+ * componente (0 cuando las columnas son demasiado estrechas para miniaturas).
+ */
 .chart__plot {
+  --thumb-h: calc(var(--thumb-w, 0px) * 1.5);
+
   position: relative;
   display: flex;
-  align-items: flex-end;
-  width: 100%;
-  height: 9rem;
-  border-bottom: 1px solid var(--panel-border);
-  /*
-   * Tres rayas muy tenues, al 25 %, 50 % y 75 % del máximo (la raya de cada tesela se dibuja en su
-   * borde inferior). Los números de `.chart__scale` se colocan sobre estas mismas posiciones.
-   */
-  background-image: linear-gradient(to top, var(--tl-line) 1px, transparent 1px);
-  background-size: 100% 25%;
+  align-items: stretch;
+  height: 13.5rem;
+  margin-top: calc(var(--thumb-h) + 0.4rem);
+  border-bottom: 1px solid var(--chart-line-strong);
 }
 
-/* ───────────── Eje vertical (números sobre cada raya) ───────────── */
+.chart__plot--capped {
+  margin-top: calc(var(--thumb-h) + 1.8rem);
+}
 
+/* Rayas del eje: finas y discontinuas, con su valor escrito encima. */
 .chart__scale {
   position: absolute;
   inset: 0;
-  z-index: 2;
+  z-index: 0;
   pointer-events: none;
+}
+
+.chart__grid {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 0;
+  border-top: 1px dashed var(--chart-line);
 }
 
 .chart__scale-label {
   position: absolute;
-  left: 0.35rem;
-  font-size: 0.65rem;
+  left: 0.6rem;
+  bottom: 3px;
+  font-size: 0.7rem;
   line-height: 1;
   font-variant-numeric: tabular-nums;
-  color: var(--text-muted);
-  /* Legible también cuando una barra alta pasa por detrás. */
-  text-shadow:
-    0 0 3px rgb(0 0 0 / 0.9),
-    0 0 6px rgb(0 0 0 / 0.7);
+  color: var(--chart-muted);
 }
 
-/* El ancho (flex-basis) lo fija el componente en píxeles enteros; el CSS solo es el plan B. */
-.chart__col {
-  flex: 1 1 0;
-  min-width: 0;
-  height: 100%;
-  display: flex;
-  align-items: flex-end;
+/* Línea de la media: punteada y dorada, por encima de las barras. */
+.chart__avg {
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: 3;
+  height: 0;
+  border-top: 1px dotted var(--chart-accent);
+  pointer-events: none;
 }
 
-/* Táctil: las columnas se tocan para ver la tarjeta; sin destello gris al pulsar. */
-@media (hover: none) {
-  .chart__col {
-    cursor: pointer;
-    -webkit-tap-highlight-color: transparent;
+.chart__avg-label {
+  position: absolute;
+  right: 0;
+  bottom: 3px;
+  padding: 0.1rem 0.4rem;
+  border-radius: 4px;
+  font-size: 0.68rem;
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--chart-accent);
+  background: color-mix(in srgb, var(--mat-sys-surface) 80%, transparent);
+  transition: opacity 0.15s ease;
+}
+
+/* Con ratón, mientras se mira una barra la etiqueta de la media se atenúa para no pisar su cifra. */
+@media (hover: hover) {
+  .chart__plot:hover .chart__avg-label {
+    opacity: 0;
   }
 }
 
+/* ───────────── Columnas y barras ───────────── */
+
+.chart__col {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  display: flex;
+  align-items: flex-end;
+  height: 100%;
+  cursor: default;
+}
+
+/* La columna activa pasa por delante de la línea de la media: su cifra siempre se lee entera. */
+.chart__col:hover {
+  z-index: 4;
+}
+
 .chart__bar {
-  --bar-base: var(--bar-bg, var(--tl-bar-fallback));
+  --bar-base: var(--bar-bg, var(--mat-sys-surface-container-highest));
 
   position: relative;
   width: 100%;
-  min-height: 2px;
-  /* `hidden` (y no `clip`): aquí no hay texto sticky y así se recorta también la portada. */
+  animation: chart-grow 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+  transition: opacity 0.15s ease;
+}
+
+/* Las barras crecen desde la base; `to` es la altura que lleva cada una en línea. */
+@keyframes chart-grow {
+  from {
+    height: 0;
+  }
+}
+
+/* El degradado y el recorte de la barra viven en `.chart__stick`: la miniatura y la cifra no se recortan. */
+.chart__stick {
+  position: absolute;
+  inset: 0;
   overflow: hidden;
   border-radius: 4px 4px 0 0;
   /* Degradado vertical a partir del color de la portada: más oscuro en la base, más vivo arriba. */
@@ -96,13 +151,20 @@
   transition: filter 0.15s ease;
 }
 
+/* Brillo fino en el borde superior, por encima de la portada. */
+.chart__stick::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.18);
+  pointer-events: none;
+}
+
 /*
- * Portada difuminada en la parte INFERIOR de la barra, como en la cronología de la home.
- *
- * Se escala la portada ENTERA al ancho de la barra (alto automático) y se ancla abajo, para que se
- * reconozca como miniatura; con `object-fit: cover` a todo el alto de la barra solo se vería una
- * tira central casi ilegible, porque las barras son estrechas. La máscara funde el borde superior
- * de la imagen con el color de la barra; en las barras bajas la imagen se recorta por arriba.
+ * Portada difuminada en la parte INFERIOR de la barra (solo cuando no caben miniaturas): se
+ * escala la portada ENTERA al ancho de la barra y se ancla abajo; la máscara funde su borde
+ * superior con el color de la barra.
  */
 .chart__art {
   position: absolute;
@@ -117,18 +179,138 @@
   mask-image: linear-gradient(to top, #000 0, #000 45%, transparent 100%);
 }
 
-/* Brillo fino en el borde superior, por encima de la portada. */
-.chart__bar::after {
-  content: '';
+/* Con miniaturas: la barra mide lo mismo que la portada y queda centrada bajo ella. */
+.chart__plot--thumbs .chart__bar {
+  width: var(--thumb-w);
+  margin-inline: auto;
+}
+
+.chart__plot--thumbs .chart__stick {
+  border-radius: 4px 4px 0 0;
+}
+
+/*
+ * Barra truncada (supera el máximo del eje): un hueco inclinado cerca de la punta marca el corte.
+ * Los 12px superiores quedan como un tramo suelto bajo la miniatura.
+ */
+.chart__bar--cut .chart__stick {
+  -webkit-mask-image: linear-gradient(
+    172deg,
+    #000 0,
+    #000 12px,
+    transparent 12px,
+    transparent 19px,
+    #000 19px
+  );
+  mask-image: linear-gradient(
+    172deg,
+    #000 0,
+    #000 12px,
+    transparent 12px,
+    transparent 19px,
+    #000 19px
+  );
+}
+
+/* ───────────── Miniatura de la portada en la punta ───────────── */
+
+.chart__thumb {
   position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.18);
+  left: 50%;
+  bottom: calc(100% + 3px);
+  z-index: 2;
+  display: block;
+  box-sizing: border-box;
+  width: var(--thumb-w);
+  height: var(--thumb-h);
+  object-fit: cover;
+  border-radius: 4px;
+  transform: translateX(-50%);
+  background: var(--bar-base);
+  border: 1px solid rgb(255 255 255 / 0.14);
+  box-shadow: 0 6px 14px -4px rgb(0 0 0 / 0.65);
+  pointer-events: none;
+  -webkit-user-drag: none;
+}
+
+.chart__thumb--empty {
+  background: linear-gradient(
+    to top,
+    color-mix(in srgb, var(--bar-base) 55%, black),
+    var(--bar-base)
+  );
+}
+
+/* ───────────── Cifra de páginas ───────────── */
+
+.chart__value {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + var(--thumb-h) + 6px);
+  z-index: 4;
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  color: var(--mat-sys-on-surface);
+  text-shadow: 0 1px 4px rgb(0 0 0 / 0.8);
+  transform: translateX(-50%);
+  opacity: 0;
+  transition: opacity 0.15s ease;
   pointer-events: none;
 }
 
-.chart__col:hover .chart__bar {
+/* La barra truncada lleva su cifra siempre visible (en dorado). */
+.chart__value--always {
+  opacity: 1;
+  color: var(--chart-accent);
+}
+
+.chart__col:hover .chart__value {
+  opacity: 1;
+}
+
+.chart__col:hover .chart__stick {
   filter: brightness(1.15);
+}
+
+/* Con ratón, al pasar por una barra las demás se atenúan. */
+@media (hover: hover) {
+  .chart__plot:hover .chart__col:not(:hover) .chart__bar {
+    opacity: 0.5;
+  }
+}
+
+/* ───────────── Marcas de mes ───────────── */
+
+.chart__months {
+  display: flex;
+}
+
+.chart__month {
+  position: relative;
+  flex: none;
+  min-height: 1.5rem;
+  padding-top: 0.5rem;
+  overflow: hidden;
+  font-size: 0.68rem;
+  line-height: 1;
+  text-align: center;
+  text-transform: capitalize;
+  white-space: nowrap;
+  color: var(--chart-muted);
+}
+
+/* Pequeña marca bajo la base donde empieza cada mes. */
+.chart__month::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 0.35rem;
+  background: var(--chart-line-strong);
 }
 
 /* ───────────── Tarjeta de la barra (idéntica a `.timeline__tip` de la cronología) ───────────── */
@@ -142,7 +324,7 @@
   padding: 1rem;
   border-radius: 12px;
   background: var(--mat-sys-surface-container-high);
-  border: 1px solid var(--panel-border);
+  border: 1px solid var(--chart-line-strong);
   box-shadow: 0 18px 40px -12px rgb(0 0 0 / 0.7);
   pointer-events: none;
 }
@@ -195,7 +377,7 @@
 .chart__tip-author {
   margin: 0;
   font-size: 0.85rem;
-  color: var(--text-muted);
+  color: var(--chart-muted);
 }
 
 .chart__tip-dates {
@@ -210,14 +392,14 @@
   justify-content: space-between;
   gap: 0.75rem;
   padding-top: 0.4rem;
-  border-top: 1px solid var(--tl-line);
+  border-top: 1px solid var(--chart-line);
 }
 
 .chart__tip-dates dt {
   font-size: 0.7rem;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: var(--text-muted);
+  color: var(--chart-muted);
 }
 
 .chart__tip-dates dd {
@@ -230,12 +412,8 @@
 }
 
 @media (max-width: 767px) {
-  .chart {
-    margin-bottom: 2rem;
-  }
-
   .chart__plot {
-    height: 7rem;
+    height: 8rem;
   }
 }
 
@@ -244,5 +422,11 @@
     grid-template-columns: 6.5rem minmax(0, 1fr);
     gap: 0.75rem;
     padding: 0.75rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chart__bar {
+    animation: none;
   }
 }
