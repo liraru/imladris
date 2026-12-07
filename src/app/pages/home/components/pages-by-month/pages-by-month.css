@@ -70,6 +70,17 @@
   align-items: flex-end;
 }
 
+/* Mes con páginas: clic (o Enter/Espacio) abre los libros leídos ese mes. */
+.pages-by-month__col--clickable {
+  cursor: pointer;
+}
+
+.pages-by-month__col--clickable:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
 .pages-by-month__bar {
   width: 100%;
   border-radius: 3px 3px 0 0;

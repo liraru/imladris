@@ -24,15 +24,25 @@
       <p class="pages-by-month__error">{{ error() }}</p>
     </div>
   } @else {
-    <div #plot class="pages-by-month__plot" role="img" [attr.aria-label]="ariaLabel">
+    <div #plot class="pages-by-month__plot" role="group" [attr.aria-label]="ariaLabel">
       <div class="pages-by-month__bars" [style.gap.px]="gap()">
         @for (month of months(); track month.key; let i = $index) {
-          <!-- El tooltip va en la columna entera (no solo en la barra): también se ve en meses sin lectura. -->
+          <!--
+            El tooltip va en la columna entera (no solo en la barra): también se ve en meses sin lectura.
+            Con páginas, la columna es clicable (y accesible con teclado) y abre los libros del mes.
+          -->
           <div
             class="pages-by-month__col"
+            [class.pages-by-month__col--clickable]="month.pages > 0"
             [style.width.px]="colWidths()[i]"
+            [attr.role]="month.pages > 0 ? 'button' : null"
+            [attr.tabindex]="month.pages > 0 ? 0 : null"
+            [attr.aria-label]="month.pages > 0 ? 'Ver los libros leídos en ' + month.title : null"
             [matTooltip]="month.tooltip"
             matTooltipClass="reading-heatmap-tooltip"
+            (click)="openMonth(month)"
+            (keydown.enter)="openMonth(month)"
+            (keydown.space)="$event.preventDefault(); openMonth(month)"
           >
             <div
               class="pages-by-month__bar"

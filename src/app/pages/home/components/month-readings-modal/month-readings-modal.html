@@ -1,0 +1,80 @@
+<!-- src/app/pages/home/components/month-readings-modal/month-readings-modal.html -->
+<div class="month-readings__header">
+  <div class="month-readings__heading">
+    <p class="month-readings__kicker">Libros leídos</p>
+    <h2 class="month-readings__title">{{ data.title }}</h2>
+    @if (!loading() && !error() && cards().length > 0) {
+      <p class="month-readings__summary">{{ summary() }}</p>
+    }
+  </div>
+
+  <button
+    mat-icon-button
+    type="button"
+    class="month-readings__close"
+    aria-label="Cerrar"
+    (click)="close()"
+  >
+    <mat-icon>close</mat-icon>
+  </button>
+</div>
+
+<mat-dialog-content class="month-readings__content">
+  @if (loading()) {
+    <div class="month-readings__state">
+      <mat-spinner diameter="32"></mat-spinner>
+    </div>
+  } @else if (error()) {
+    <div class="month-readings__state">
+      <p class="month-readings__message">{{ error() }}</p>
+    </div>
+  } @else if (cards().length === 0) {
+    <div class="month-readings__state">
+      <p class="month-readings__message">No hay lecturas registradas en este mes.</p>
+    </div>
+  } @else {
+    <ul class="month-readings__gallery">
+      @for (card of cards(); track card.id) {
+        <li class="month-readings__card">
+          <div class="month-readings__cover">
+            @if (card.coverUrl) {
+              <img [src]="card.coverUrl" [alt]="'Portada de ' + card.title" loading="lazy" />
+            } @else {
+              <div class="month-readings__placeholder">
+                <mat-icon>menu_book</mat-icon>
+              </div>
+            }
+            @if (card.finishedInMonth) {
+              <span class="month-readings__badge">
+                <mat-icon>check</mat-icon>
+                Terminado
+              </span>
+            }
+          </div>
+
+          <h3 class="month-readings__book-title">{{ card.title }}</h3>
+          <p class="month-readings__author">{{ card.authors }}</p>
+
+          <dl class="month-readings__facts">
+            <div class="month-readings__fact">
+              <dt>Páginas</dt>
+              <dd>{{ card.totalPagesText }}</dd>
+            </div>
+            <div class="month-readings__fact">
+              <dt>Leídas este mes</dt>
+              <dd>{{ card.pagesReadText }}</dd>
+            </div>
+            <div class="month-readings__fact">
+              <dt>Media</dt>
+              <dd>{{ card.averageText }} págs./día</dd>
+            </div>
+          </dl>
+        </li>
+      }
+    </ul>
+  }
+</mat-dialog-content>
+
+<mat-dialog-actions align="end">
+  <button mat-button type="button" (click)="close()">Cerrar</button>
+</mat-dialog-actions>
