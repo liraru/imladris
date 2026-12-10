@@ -18,10 +18,22 @@
       >
         @for (suggestion of filteredLibrarySuggestions(); track suggestion.title) {
           <mat-option [value]="suggestion">
-            {{ suggestion.title }}
-            @if (suggestion.authors.length) {
-              <span class="option-authors"> — {{ suggestion.authors.join(', ') }}</span>
-            }
+            <span class="option-row">
+              <mat-icon
+                class="option-status"
+                [class.option-status--read]="suggestion.read"
+                [attr.title]="suggestion.read ? 'Leído' : 'Sin leer'"
+                [attr.aria-label]="suggestion.read ? 'Leído' : 'Sin leer'"
+              >
+                {{ suggestion.read ? 'check_circle' : 'radio_button_unchecked' }}
+              </mat-icon>
+              <span class="option-text">
+                {{ suggestion.title }}
+                @if (suggestion.authors.length) {
+                  <span class="option-authors"> — {{ suggestion.authors.join(', ') }}</span>
+                }
+              </span>
+            </span>
           </mat-option>
         }
       </mat-autocomplete>

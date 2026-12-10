@@ -24,6 +24,33 @@
   min-width: 0;
 }
 
+/* Resultado del buscador: hueco fijo para el icono + texto, para que todo quede alineado. */
+.option-row {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+}
+
+.option-row .option-status {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  font-size: 18px;
+  line-height: 18px;
+  color: var(--mat-sys-on-surface-variant, #9b9788);
+  opacity: 0.45;
+}
+
+.option-row .option-status--read {
+  color: var(--mat-sys-primary, #e6c36a);
+  opacity: 1;
+}
+
+.option-text {
+  min-width: 0;
+}
+
 .option-authors {
   color: var(--mat-sys-on-surface-variant, #9b9788);
   font-size: 0.85em;
