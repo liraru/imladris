@@ -14,7 +14,7 @@
     "commandCenter.foreground": "#e7e7e7",
     "sash.hoverBorder": "#75052b",
     "statusBar.background": "#440319",
-    "statusBar.debuggingBackground": "#440319",
+    "statusBar.debuggingBackground": "#03442e",
     "statusBar.debuggingForeground": "#e7e7e7",
     "statusBar.foreground": "#e7e7e7",
     "statusBarItem.hoverBackground": "#75052b",
@@ -26,7 +26,9 @@
     "titleBar.inactiveForeground": "#e7e7e799",
     "activityBar.activeBorder": "#e7e7e7",
     "activityBarTop.activeBorder": "#e7e7e7",
-    "statusBar.inactiveBackground": "#440319"
+    "statusBar.inactiveBackground": "#440319",
+    "editorGroup.border": "#75052b",
+    "panel.border": "#75052b"
   },
   "peacock.color": "#440319",
   "files.exclude": {

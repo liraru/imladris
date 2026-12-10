@@ -28,6 +28,8 @@ import { MangaVolumeService } from '../../../../services/manga-volume.service';
 import { YearlyReadingService } from '../../../../services/yearly-reading.service';
 import { dateRangeValidator } from '../../../../shared/validators/date-range.validator';
 import { confirmDiscardChanges } from '../../../../shared/utils/confirm-discard.util';
+import { compareLibrarySuggestions } from '../../../../shared/utils/library-suggestion-sort.util';
+import { isRead } from '../../../../shared/utils/reading-status.util';
 
 export interface YearlyReadingsFormModalData {
   year: number;
@@ -45,6 +47,12 @@ interface LibrarySuggestion {
   pages?: number;
   /** Registro de la biblioteca del que procede la sugerencia. */
   link: LibraryLink;
+  /** Si el elemento de la biblioteca ya se ha leído (finalizado o leído al menos una vez). */
+  read: boolean;
+  /** Nombre de la serie; si no tiene serie, su propio título (solo para ordenar). */
+  seriesKey: string;
+  /** Número de volumen dentro de la serie; null si no lo tiene (solo para ordenar). */
+  volume: number | null;
 }
 
 @Component({
@@ -215,6 +223,9 @@ export class YearlyReadingsFormModal implements OnInit {
       authors: b.authors.map((a) => a.name),
       coverUrl: b.coverImageUrl,
       link: { type: 'book', id: b.id },
+      read: isRead(b),
+      seriesKey: b.serie?.title ?? b.title,
+      volume: b.serie ? (b.serieVolume ?? null) : null,
     }));
 
     const fromVolumes: LibrarySuggestion[] = volumes.map((v) => ({
@@ -222,6 +233,9 @@ export class YearlyReadingsFormModal implements OnInit {
       authors: v.authors.map((a) => a.name),
       coverUrl: v.coverImageUrl,
       link: { type: 'manga', id: v.id },
+      read: isRead(v),
+      seriesKey: v.title,
+      volume: v.volumeNumber ?? null,
     }));
 
     const fromFanfics: LibrarySuggestion[] = fanfics.map((f) => ({
@@ -230,9 +244,13 @@ export class YearlyReadingsFormModal implements OnInit {
       coverUrl: f.coverUrl,
       pages: f.pages,
       link: { type: 'fanfic', id: f.id },
+      read: isRead(f),
+      seriesKey: f.title,
+      volume: null,
     }));
 
-    const all = [...fromBooks, ...fromVolumes, ...fromFanfics];
+    // Orden: serie > número de volumen > título (sin serie, por título).
+    const all = [...fromBooks, ...fromVolumes, ...fromFanfics].sort(compareLibrarySuggestions);
     this._librarySuggestions.set(all);
     this.filteredLibrarySuggestions.set(all);
   }
