@@ -80,6 +80,27 @@ export class YearlyReadingService {
   }
 
   /**
+   * Lecturas que se ven en un año de la página de Lecturas anuales: las del propio año más las
+   * lecturas de años anteriores que todavía no tienen fecha de fin (se "arrastran" mientras
+   * siguen en curso). El arrastre llega como máximo hasta el año actual. Mismo orden base que
+   * `getAll`.
+   */
+  async getByYearIncludingOngoing(year: number): Promise<YearlyReading[]> {
+    const currentYear = new Date().getFullYear();
+    const base = this.supabase.from(this.table).select('*');
+    const filtered =
+      year <= currentYear
+        ? base.or(`year.eq.${year},and(end_date.is.null,year.lt.${year})`)
+        : base.eq('year', year);
+
+    const { data, error } = await filtered
+      .order('end_date', { ascending: true, nullsFirst: false })
+      .order('id', { ascending: true });
+    if (error) throw error;
+    return (data ?? []).map((row) => toYearlyReading(row as YearlyReadingRow));
+  }
+
+  /**
    * Las últimas `limit` lecturas finalizadas (con fecha de fin), en cualquier año,
    * en orden inverso al de Lecturas anuales: más reciente primero.
    */

@@ -109,7 +109,10 @@ export class YearlyReadings implements OnInit {
 
   protected readonly selectedYear = signal<number>(new Date().getFullYear());
 
-  /** Lecturas del año en el orden base del servicio (de más antiguo a más reciente). */
+  /**
+   * Lecturas del año en el orden base del servicio (de más antiguo a más reciente). Incluye las
+   * lecturas de años anteriores que siguen en curso (sin fecha de fin).
+   */
   protected readonly readings = signal<YearlyReading[]>([]);
   protected readonly availableYears = signal<number[]>([]);
   protected readonly loading = signal<boolean>(true);
@@ -139,13 +142,29 @@ export class YearlyReadings implements OnInit {
    */
   protected readonly progressByReadingId = signal<Record<number, number>>({});
 
+  /**
+   * Páginas leídas durante el año visible por cada lectura en curso, por id: suma de los
+   * `pages_advanced` de sus registros de avance con fecha dentro de ese año. Los invitados no
+   * ven los avances de hoy.
+   */
+  protected readonly pagesReadByReadingId = signal<Record<number, number>>({});
+
   protected readonly captureArea = viewChild<ElementRef<HTMLElement>>('captureArea');
   protected readonly capturing = signal<boolean>(false);
   protected readonly showCaptureHeader = signal<boolean>(false);
 
-  protected readonly totalPages = computed(() =>
-    this.readings().reduce((sum, r) => sum + (r.pages ?? 0), 0),
-  );
+  /**
+   * Páginas del resumen. Las lecturas finalizadas suman sus páginas totales; las que siguen en
+   * curso (también las arrastradas de años anteriores) suman solo las páginas de sus registros de
+   * avance dentro del año visible.
+   */
+  protected readonly totalPages = computed(() => {
+    const pagesRead = this.pagesReadByReadingId();
+    return this.readings().reduce(
+      (sum, r) => sum + (r.endDate ? (r.pages ?? 0) : (pagesRead[r.id] ?? 0)),
+      0,
+    );
+  });
 
   constructor() {
     // Al iniciar o cerrar sesión cambia lo que se puede ver del día de hoy: se recalcula el
@@ -256,7 +275,8 @@ export class YearlyReadings implements OnInit {
       data: { reading } satisfies ReadingProgressHistoryModalData,
     });
     await firstValueFrom(ref.afterClosed());
-    // Desde el histórico se puede registrar un avance y marcar la lectura como completada.
+    // Desde el histórico se puede registrar un avance y marcar la lectura como completada, así
+    // que al cerrarlo se recargan las lecturas y su avance.
     await this._refreshReadings();
   }
 
@@ -431,7 +451,7 @@ export class YearlyReadings implements OnInit {
   private async loadReadings(year: number): Promise<void> {
     this.loading.set(true);
     try {
-      this.readings.set(await this._service.getByYear(year));
+      this.readings.set(await this._service.getByYearIncludingOngoing(year));
       await this._loadProgress();
     } finally {
       this.loading.set(false);
@@ -441,7 +461,7 @@ export class YearlyReadings implements OnInit {
   /** Recarga las lecturas del año visible y su avance sin pasar por el estado de carga (sin spinner). */
   private async _refreshReadings(): Promise<void> {
     try {
-      this.readings.set(await this._service.getByYear(this.selectedYear()));
+      this.readings.set(await this._service.getByYearIncludingOngoing(this.selectedYear()));
       await this._loadProgress();
     } catch (err) {
       console.error(err);
@@ -457,9 +477,23 @@ export class YearlyReadings implements OnInit {
     }
   }
 
+  /**
+   * Años del selector: los de las lecturas existentes más, para cada lectura en curso (sin fecha de
+   * fin), todos los años posteriores al suyo hasta el actual, porque se arrastra a ellos.
+   */
   private async loadAvailableYears(): Promise<void> {
     const all = await this._service.getAll();
-    const years = Array.from(new Set(all.map((r) => r.year))).sort((a, b) => b - a);
+    const currentYear = new Date().getFullYear();
+
+    const yearSet = new Set<number>();
+    for (const reading of all) {
+      yearSet.add(reading.year);
+      if (!reading.endDate) {
+        for (let year = reading.year + 1; year <= currentYear; year++) yearSet.add(year);
+      }
+    }
+
+    const years = Array.from(yearSet).sort((a, b) => b - a);
     if (years.length) {
       this.availableYears.set(years);
       if (!years.includes(this.selectedYear())) this.selectedYear.set(years[0]);
@@ -469,17 +503,29 @@ export class YearlyReadings implements OnInit {
   }
 
   /**
-   * Último porcentaje de avance de cada lectura del año visible, para la barra de progreso.
-   * Los invitados no ven el avance de hoy, así que para ellos el porcentaje ignora hoy.
+   * Avance de las lecturas del año visible: último porcentaje de cada una (barra de progreso) y
+   * páginas leídas en el año por las que siguen en curso (resumen de páginas).
+   * Los invitados no ven el avance de hoy, así que para ellos se ignora hoy.
    */
   private async _loadProgress(): Promise<void> {
-    const ids = this.readings().map((r) => r.id);
-    this.progressByReadingId.set(
-      ids.length
-        ? await this._readingProgressSrv.getLatestPercentages(ids, {
-            excludeToday: !this.authService.isAdmin(),
-          })
-        : {},
-    );
+    const readings = this.readings();
+    const ids = readings.map((r) => r.id);
+    const inProgressIds = readings.filter((r) => !r.endDate).map((r) => r.id);
+    const options = { excludeToday: !this.authService.isAdmin() };
+    const none: Record<number, number> = {};
+
+    const [percentages, pagesRead] = await Promise.all([
+      ids.length ? this._readingProgressSrv.getLatestPercentages(ids, options) : none,
+      inProgressIds.length
+        ? this._readingProgressSrv.getPagesAdvancedInYearByReading(
+            inProgressIds,
+            this.selectedYear(),
+            options,
+          )
+        : none,
+    ]);
+
+    this.progressByReadingId.set(percentages);
+    this.pagesReadByReadingId.set(pagesRead);
   }
 }

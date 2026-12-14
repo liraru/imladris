@@ -102,6 +102,39 @@ export class ReadingProgressService {
   }
 
   /**
+   * Páginas leídas dentro de un año natural para cada una de las lecturas indicadas: suma de los
+   * `pages_advanced` de sus avances con `record_date` entre el 1 de enero y el 31 de diciembre de
+   * ese año. Una única consulta para todas. Las lecturas sin avances ese año no aparecen en el
+   * resultado (equivale a 0).
+   *
+   * Con `excludeToday` se descartan los avances de hoy (y posteriores), como hacen los invitados.
+   */
+  async getPagesAdvancedInYearByReading(
+    readingIds: number[],
+    year: number,
+    options: LatestPercentagesOptions = {},
+  ): Promise<Record<number, number>> {
+    if (readingIds.length === 0) return {};
+
+    let query = this.supabase
+      .from(this.table)
+      .select('reading_id, pages_advanced')
+      .in('reading_id', readingIds)
+      .gte('record_date', `${year}-01-01`)
+      .lt('record_date', `${year + 1}-01-01`);
+    if (options.excludeToday) query = query.lt('record_date', todayString());
+
+    const { data, error } = await query;
+    if (error) throw error;
+
+    const result: Record<number, number> = {};
+    for (const row of (data ?? []) as { reading_id: number; pages_advanced: number }[]) {
+      result[row.reading_id] = (result[row.reading_id] ?? 0) + row.pages_advanced;
+    }
+    return result;
+  }
+
+  /**
    * Páginas leídas en una fecha concreta (yyyy-MM-dd) para cada una de las lecturas
    * indicadas: suma de los `pages_advanced` de ese día. Una única consulta para todas.
    * Las lecturas sin avances ese día no aparecen en el resultado (equivale a 0).
