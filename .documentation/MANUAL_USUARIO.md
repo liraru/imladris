@@ -50,15 +50,19 @@ Cuando la sesión está iniciada, el candado aparece abierto 🔓. Púlsalo (�
 
 | Función | 👤 Invitado | 🔑 Registrado |
 |---|:---:|:---:|
-| Ver Inicio, Biblioteca y Lecturas anuales | ✅ | ✅ |
+| Ver Inicio (incluida la cronología de lecturas), Biblioteca y Lecturas anuales | ✅ | ✅ |
 | Usar la Calculadora | ✅ | ✅ |
 | Filtrar, ordenar y cambiar de vista en la Biblioteca | ✅ | ✅ |
 | Abrir la ficha de detalle de un libro, tomo, fanfic o lectura | ✅ | ✅ |
 | Ver el histórico de avances de una lectura | ✅ (sin los avances de hoy) | ✅ |
+| Ver los libros leídos en un mes (clic en una barra de *Páginas por mes*) | ✅ (sin las páginas de hoy) | ✅ |
+| Ver el gráfico de páginas por lectura de un año | ✅ | ✅ |
 | "Ver en biblioteca" desde una lectura | ✅ | ✅ |
+| "Ver portada" desde una lectura (Lecturas anuales y *Leyendo*) | ✅ | ✅ |
 | Ver las páginas leídas **hoy** | ❌ (cuentan como 0 hasta mañana) | ✅ |
 | Añadir, editar y eliminar libros, tomos y fanfics | ❌ | ✅ |
 | Marcar favoritos y "marcar como leído" | ❌ (solo ven la estrella) | ✅ |
+| Menú ⋮ de la Biblioteca (incluye "Ver portada" y los envíos al plan y a Lecturas anuales) | ❌ | ✅ |
 | Añadir, editar y eliminar lecturas anuales | ❌ | ✅ |
 | Registrar, editar y borrar avances de lectura | ❌ | ✅ |
 | Enlazar una lectura con la biblioteca | ❌ | ✅ |
@@ -122,6 +126,15 @@ Gráfico de barras con las páginas leídas en **los 11 últimos meses y el mes 
 - 🖥️ En pantallas muy anchas está en la **columna lateral derecha**, encima de "Últimas incorporaciones".
 - 🖥️ En pantallas medianas y 📱 en móvil aparece **junto a / bajo "En cifras"**.
 
+**Libros de un mes.** Haz **clic** (🖥️) o **toca** (📱) una barra para ver qué libros leíste ese mes. Se abre una ventana con una **galería de portadas** y un resumen del tipo *"n libros · n págs. leídas"*. Bajo cada portada verás:
+
+- Las **páginas totales** del libro.
+- Las **páginas leídas ese mes**.
+- La **media de páginas por día** durante ese mes.
+- Una marca si **lo terminaste ese mes**.
+
+Los libros aparecen ordenados de más a menos páginas leídas. Un mes sin páginas no se puede abrir. 👤 Como invitado, las páginas de hoy no se incluyen. 📱 En móvil la ventana ocupa toda la pantalla.
+
 ### 4.4 Leyendo
 
 Una tarjeta destacada por cada libro que estás leyendo ahora (los que no tienen fecha de fin en *Lecturas anuales*). Muestra:
@@ -143,6 +156,9 @@ Si lees **varios libros a la vez** la sección se convierte en un **carrusel**: 
 | Añadir avance | ❌ | ✅ |
 | Historial de avances | ❌ | ✅ |
 | Ver en biblioteca | ✅ | ✅ |
+| Ver portada | ✅ | ✅ |
+
+**Ver portada** abre la portada del libro a tamaño grande (📱 a pantalla completa); se cierra con **Cerrar** o la ✕.
 
 Si no estás leyendo nada verás *"No estás leyendo nada ahora mismo."* y un enlace a **Ver lecturas anuales**.
 
@@ -153,6 +169,18 @@ Los libros terminados más recientemente, con su **fecha de finalización**. Pul
 ### 4.6 Últimas incorporaciones
 
 Los últimos libros y tomos añadidos a la biblioteca (por fecha de adquisición). Si ya los has leído aparecen con la marca **Leído**.
+
+### 4.7 Cronología de lecturas
+
+Al final de la página, a todo el ancho, un diagrama con **una barra por cada lectura**, desde la más antigua hasta hoy. Cada barra va desde el día en que empezaste el libro hasta el día en que lo terminaste. Un enlace **Ver lecturas anuales** te lleva a esa sección.
+
+- **Cabecera:** los **meses** arriba y, debajo, el **día de la semana y el número** de cada día. El día de hoy aparece resaltado y marcado con una línea dorada vertical.
+- **Libros en curso:** los que aún no tienen fecha de fin llegan hasta hoy, terminan en **punta de flecha** y llevan un **punto que late**.
+- **Color:** cada barra toma su color de la portada del libro (si no tiene portada, un color propio según el título).
+- **Título y autor:** si la barra es suficientemente larga, van **dentro**. Si es corta, van **fuera**, a la derecha o a la izquierda de la barra. Se alternan de lado para que quepan más lecturas en la misma fila y la gráfica sea más compacta.
+- **Desplazamiento:** si hay muchas lecturas, la gráfica se desplaza en horizontal. Al abrir la página queda colocada al final, donde está hoy. 🖥️ Puedes arrastrarla con el ratón; 📱 deslízala con el dedo (aparece una barrita de desplazamiento mientras te mueves).
+- **Ver detalles:** 🖥️ pasa el ratón por una barra para ver una tarjeta con la portada, el título, el autor, las fechas, la duración y, si está terminado, la media de páginas por día. 📱 En móvil no hay tarjeta: toca la barra.
+- **Abrir la ficha:** pulsa una barra para abrir la **ficha de la lectura** (ver [7.2](#72-ficha-de-una-lectura)). 🔑 Los registrados pueden editarla desde ahí.
 
 ---
 
@@ -226,6 +254,7 @@ Número de columnas: 📱 2 · tablets 3-4 · 🖥️ hasta 6.
 - La cabecera se mantiene **fija** al hacer scroll.
 - Se **pagina de 30 en 30**; si hay menos de 30 registros no aparece el paginador.
 - Pulsa una **fila** para abrir su ficha de detalle.
+- 🔑 Los registrados tienen el menú **⋮** en la última columna de cada fila.
 
 ### 6.4 Ficha de detalle
 
@@ -239,12 +268,19 @@ Se cierra con **Cerrar** (o la ✕). 🔑 Los registrados ven además el botón 
 
 ### 6.5 Menú ⋮ (solo 🔑)
 
+Aparece en las tarjetas de la galería y en cada fila de la tabla, en novelas, manga y fanfics.
+
 | Opción | Qué hace |
 |---|---|
+| **Ver portada** | Abre la portada a tamaño grande (solo aparece si el elemento tiene portada) |
 | **Editar** | Abre el formulario con los datos cargados |
 | **Marcar / Quitar de favoritos** | Activa o desactiva la ⭐ |
 | **Marcar como leído** | Pone el estado en *Finalizado* y la fecha de fin en hoy (solo aparece si no estaba finalizado) |
+| **Enviar a plan de lectura** | Añade el elemento a tu cola de pendientes (ver [6.7](#67-enviar-un-elemento-al-plan-de-lectura-o-a-lecturas-anuales-solo-)) |
+| **Enviar a lecturas anuales** | Empieza a leerlo hoy y lo añade a Lecturas anuales (ver [6.7](#67-enviar-un-elemento-al-plan-de-lectura-o-a-lecturas-anuales-solo-)) |
 | **Eliminar** | Pide confirmación y borra el registro |
+
+**Ver portada** muestra la imagen ajustada a su tamaño real. Se cierra con **Cerrar** o la ✕; 📱 en móvil ocupa toda la pantalla.
 
 ### 6.6 Añadir y editar (solo 🔑)
 
@@ -266,6 +302,20 @@ El botón **Añadir** de la cabecera abre el formulario del tipo de la pestaña 
 
 El botón de guardar se activa cuando el formulario es válido. Si cierras con cambios sin guardar (clic fuera, Escape o Cancelar), la app pregunta **"¿Deseas irte sin guardar?"**. 📱 En móvil el formulario ocupa toda la pantalla.
 
+### 6.7 Enviar un elemento al plan de lectura o a Lecturas anuales (solo 🔑)
+
+Desde el menú ⋮ de cualquier novela, tomo o fanfic puedes pasarlo directamente a otra sección sin volver a escribir sus datos.
+
+**Enviar a plan de lectura**
+1. Si el libro **ya está en tu plan** (se compara el título ignorando mayúsculas, tildes y signos), la app te avisa con *"Ya está en el plan de lectura"* y te deja elegir entre **Añadir de todos modos** y **Cancelar**.
+2. Si no se conocen las **páginas** del libro (solo los fanfics las tienen guardadas), la app te las pide. Si cancelas, no se añade nada.
+3. El libro se añade **al final de la cola** y aparece un aviso de confirmación.
+
+**Enviar a lecturas anuales**
+1. Igual que antes, si faltan las **páginas**, la app te las pide.
+2. Se crea una lectura **en curso** con la fecha de inicio de **hoy**, enlazada al libro.
+3. El libro de la biblioteca pasa a estado **Leyendo** con esa fecha de inicio.
+
 ---
 
 ## 7. Lecturas anuales
@@ -274,10 +324,23 @@ Aquí se registra qué has leído cada año y cuánto has avanzado.
 
 ### 7.1 La estantería
 
-- Elige el **año** en el selector de la cabecera (solo aparecen los años con lecturas).
-- Verás el resumen **"n lecturas · n páginas"** y una estantería de portadas.
+- Elige el **año** en el selector de la cabecera (aparecen los años con lecturas y los años posteriores a cualquier lectura que sigas teniendo en curso).
+- Verás el resumen **"n lecturas · n páginas"**, un **gráfico de páginas por lectura** (ver más abajo) y una estantería de portadas.
 - Las lecturas **en curso** muestran la etiqueta **Leyendo** y una **barra de progreso** sobre la portada. Las **finalizadas** muestran su fecha de fin y no llevan barra.
 - Bajo cada portada: fecha/estado, número de páginas, título y autores.
+- **Orden:** por defecto, por fecha de fin, con las lecturas en curso al final. El botón de orden de la cabecera invierte el sentido (su ayuda indica el orden actual).
+
+**Lecturas que se arrastran de un año a otro.** Si empiezas un libro un año y todavía no tiene fecha de fin, sigue apareciendo en **los años siguientes** mientras no lo termines (por eso el selector ofrece esos años). Cuando le pongas fecha de fin, se queda solo en el año en que lo terminaste.
+
+**Páginas del resumen.** Las lecturas finalizadas suman todas sus páginas. De las lecturas **en curso** solo se suman las páginas de los **avances que hayas registrado** ese año, no las páginas totales del libro. 👤 Como invitado, los avances de hoy no cuentan.
+
+**Gráfico de páginas por lectura.** Encima de la estantería, una barra por cada lectura **terminada** del año, con sus páginas, en el mismo orden que la estantería. (No aparece en la imagen descargable.)
+
+- Cada barra toma el color de su portada y, si cabe, muestra una **miniatura de la portada** en la punta.
+- El eje lateral muestra números redondos y una **línea marca la media** de páginas por lectura.
+- Si un libro tiene muchísimas más páginas que el resto, esa barra se dibuja **cortada** para no aplastar a las demás (su cifra se ve siempre).
+- Bajo las barras hay marcas de **mes** según la fecha de fin.
+- 🖥️ Pasa el ratón por una barra y 📱 tócala para ver una tarjeta con los datos de la lectura.
 
 ### 7.2 Ficha de una lectura
 
@@ -291,6 +354,7 @@ Pulsa una portada para abrirla. Muestra páginas, fechas de inicio y fin (o *Ley
 |---|:---:|:---:|
 | Ver detalle | ✅ | ✅ |
 | Ver en biblioteca | ✅ | ✅ |
+| Ver portada (solo si tiene portada) | ✅ | ✅ |
 | Editar | ❌ | ✅ |
 | Registrar avance (solo lecturas en curso) | ❌ | ✅ |
 | Histórico de avances | ✅ | ✅ |
@@ -298,13 +362,15 @@ Pulsa una portada para abrirla. Muestra páginas, fechas de inicio y fin (o *Ley
 
 **Ver en biblioteca** busca la obra en tu biblioteca y abre su ficha; si no encuentra coincidencias te avisa con un mensaje.
 
+**Ver portada** abre la portada a tamaño grande (📱 a pantalla completa).
+
 ### 7.4 Registrar un avance (solo 🔑)
 
 Se abre desde el menú **Registrar avance** de una lectura (en Lecturas anuales, o en **Añadir avance** del menú de la tarjeta *Leyendo* de Inicio).
 
 1. **Fecha** del avance (por defecto hoy; debe estar entre el inicio y el fin de la lectura).
 2. Indica la **página** *o* el **porcentaje**: el otro campo se calcula solo, en directo.
-3. Opcional — **calculadora Kindle**: despliega el panel con el botón de la calculadora, escribe tu posición actual y pulsa **Usar esta página**. La **posición total** está bloqueada por defecto; usa el botón del lápiz para editarla y el de guardar para fijarla.
+3. Opcional — **calculadora Kindle**: despliega el panel con el botón de la calculadora, escribe tu posición actual y pulsa **Usar esta página**. La **posición total** es **propia de cada lectura**: así puedes leer varios libros a la vez por posición sin tener que cambiar el total cada vez. Está bloqueada si ya la habías guardado (si es la primera vez, está libre para escribirla); usa el botón del lápiz para editarla y el de guardar para fijarla. Si la dejas vacía, se borra.
 4. Opcional — marca **Marcar como completado**: se pone el 100 % y la última página, y al guardar la lectura pasa a **finalizada** con esa fecha de fin (desaparece de *Leyendo* y entra en *Últimas lecturas*).
 5. Guarda.
 
@@ -335,11 +401,11 @@ La app intenta enlazar sola por **título y autor**. Si hay varias ediciones de 
 
 Botón **Añadir lectura** en la cabecera. Campos: **título**, **autores** (separados por comas), **páginas**, **fechas** de inicio y fin (el fin es opcional: sin fin significa *leyendo*; el fin no puede ser anterior al inicio), **URL de la portada**.
 
-Puedes usar **Buscar en la biblioteca** para autocompletar título, autores, portada (y páginas, en el caso de fanfics) a partir de un elemento de tu biblioteca.
+Puedes usar **Buscar en la biblioteca** para autocompletar título, autores, portada (y páginas, en el caso de fanfics) a partir de un elemento de tu biblioteca. En los resultados, un pequeño **icono** indica si ya has **leído** ese elemento, y se ordenan por serie → número de volumen → título (si no tienen serie, por título).
 
 ### 7.8 Descargar la imagen del año (solo 🔑)
 
-El botón ⬇ de la cabecera genera una **imagen PNG** con las portadas del año (7 por fila), el título "Lecturas de AAAA" y el resumen. Siempre se genera con el aspecto de escritorio, también desde el móvil, y no incluye botones de menú.
+El botón ⬇ de la cabecera genera una **imagen PNG** con las portadas del año (7 por fila), el título "Lecturas de AAAA" y el resumen. Siempre se genera con el aspecto de escritorio, también desde el móvil, y no incluye botones de menú ni el gráfico de páginas.
 
 - 🖥️ Se descarga como `imladris-lecturas-AAAA.png`.
 - 📱 Además, aparece un aviso **Compartir** para guardarla en la galería o enviarla con las opciones del sistema.
@@ -352,12 +418,15 @@ El botón ⬇ de la cabecera genera una **imagen PNG** con las portadas del año
 
 - La cabecera muestra cuántas lecturas hay en cola.
 - **Ordenar:** arrastra una fila por el icono de las seis rayas (⠿) a su nueva posición; se guarda al soltar.
-- **Añadir lectura:** botón de la cabecera. Pide título, autores, páginas y portada; puedes autocompletar desde la biblioteca. Se añade al final de la cola.
-- **Editar** ✎ y **Eliminar** 🗑 cada elemento.
-- **Enviar a Lecturas anuales** ➤: elige **fecha de inicio** (hoy por defecto) y **fecha de fin** (vacía por defecto). El libro se crea como lectura del año de inicio y **desaparece del plan**. Si procede, la app sincroniza el registro de la biblioteca (te avisará si no encuentra uno).
+- **Añadir lectura:** botón de la cabecera. Pide título, autores, páginas y portada; puedes autocompletar desde la biblioteca (con el mismo icono de leído y el mismo orden que en Lecturas anuales). Se añade al final de la cola.
+- **Desde la biblioteca:** también puedes añadir un libro, tomo o fanfic con **Enviar a plan de lectura** (ver [6.7](#67-enviar-un-elemento-al-plan-de-lectura-o-a-lecturas-anuales-solo-)); si ya estaba en la cola te lo advierte.
+- **Menú ⋮ de cada elemento:**
+  - **Ver en biblioteca:** abre la ficha del libro; si no lo encuentra, te avisa.
+  - **Enviar a Lecturas anuales** ➤: elige **fecha de inicio** (hoy por defecto) y **fecha de fin** (vacía por defecto). El libro se crea como lectura del año de inicio y **desaparece del plan**. Si procede, la app sincroniza el registro de la biblioteca (te avisará si no encuentra uno).
+  - **Editar** ✎ y **Eliminar** 🗑.
 
-🖥️ Se ven portada (se amplía al pasar el ratón), título, autores, páginas y los tres botones de acción.
-📱 Se ven título y páginas, y las acciones están en el menú ⋮ de cada fila.
+🖥️ Se ven portada (se amplía al pasar el ratón), título, autores, páginas y el menú ⋮.
+📱 Se ven título y páginas, y el menú ⋮ de cada fila.
 
 ---
 
@@ -401,15 +470,17 @@ Cuando haya una nueva versión disponible, verás un aviso **"Hay una nueva vers
 |---|---|---|
 | Menú principal | Pestañas en la barra superior | Botón ☰ con menú desplegable |
 | Botón de sesión | Candado en la barra | Dentro del menú ☰ |
-| Ventanas (formularios, fichas) | Ventana flotante | **Pantalla completa** |
+| Ventanas (formularios, fichas, libros del mes, portada) | Ventana flotante | **Pantalla completa** |
 | Mapa de calor | Último año | Últimos 4 meses |
 | En cifras | Todas las cifras visibles | Panel desplegable (*Ver más*) |
 | Secciones de Inicio | 5 entradas (7 en incorporaciones) | 4 entradas |
 | Tarjeta *Leyendo* | Datos en una línea | Datos en dos líneas |
+| Cronología de lecturas | Tarjeta al pasar el ratón; se arrastra con el ratón | Sin tarjeta (toca la barra para abrir la ficha); se desliza con el dedo |
+| Gráfico de páginas por lectura | Tarjeta al pasar el ratón | Tarjeta al tocar la barra |
 | Galería de Biblioteca | Hasta 6 columnas | 2 columnas |
 | Filtros | Botones con texto | Botones con iconos |
 | Portada ampliada al pasar el ratón | Sí | No (no hay ratón) |
-| Plan de lectura | Portada, autores, páginas y 3 botones | Título, páginas y menú ⋮ |
+| Plan de lectura | Portada, autores, páginas y menú ⋮ | Título, páginas y menú ⋮ |
 | Gestión | Menú lateral fijo y contraíble | Menú superpuesto |
 | Imagen del año | Descarga directa | Descarga + opción **Compartir** |
 | Tooltips | Al pasar el ratón | Al tocar |
@@ -430,17 +501,17 @@ Es lo esperado para invitados: las páginas leídas hoy se muestran a partir del
 **No encuentro un libro en "Ver en biblioteca".**
 La búsqueda usa título y autor. Si el nombre de la lectura difiere mucho del de la biblioteca (o hay varias ediciones), 🔑 enlázalo manualmente desde la ficha de la lectura.
 
-**¿Por qué no puedo borrar un autor/editorial/serie/fandom/ship?**
-Porque lo usa algún registro. La columna *Registros* te indica cuántos; quita el elemento de esos registros y podrás borrarlo.
+**Un libro aparece en varios años de Lecturas anuales.**
+Es normal si empezaste ese libro en un año anterior y todavía no tiene fecha de fin: se muestra en cada año hasta que lo termines. Al ponerle la fecha de fin, solo queda en el año en que lo terminaste.
 
-**Quiero que un libro deje de aparecer en "Leyendo".**
-Marca su lectura como completada (al registrar un avance con *Marcar como completado*) o ponle una fecha de fin al editarla.
+**En un año, las páginas del resumen son menores que las páginas de mis libros en curso.**
+Para las lecturas en curso solo se cuentan las páginas de los avances que has registrado ese año, no las páginas totales del libro.
 
-**¿Dónde se guardan mis filtros y los valores de la calculadora?**
-En tu navegador, en el dispositivo que usas. En otro dispositivo o navegador empezarás de cero.
+**Al enviar un libro al plan de lectura me dice que ya está en la lista.**
+La app compara los títulos sin tener en cuenta mayúsculas, tildes ni signos. Puedes elegir **Añadir de todos modos** o **Cancelar**.
 
-**La imagen del año no se descarga en el móvil.**
-Usa el aviso **Compartir** que aparece al generarla para guardarla desde las opciones del sistema.
+**En la cronología, algunas etiquetas están a la izquierda de la barra y otras a la derecha.**
+Es a propósito: cuando el título no cabe dentro de una barra corta, se coloca a un lado u otro para que quepan más lecturas en la misma fila.
 
-**¿Puedo hacer una copia de seguridad?**
-Sí, 🔑 desde **Gestión → Descargar backup** (fichero JSON con todos tus datos).
+**No puedo ver la portada de un libro.**
+"Ver portada" solo aparece si el elemento tiene una imagen de portada guardada.
