@@ -150,6 +150,23 @@ const EMPTY_MODEL: TimelineModel = {
 /** Dónde va el título/autor de una barra: dentro, o fuera (antes/después) si la barra es corta. */
 type LabelPlacement = 'inside' | 'before' | 'after';
 
+/**
+ * Una colocación posible de una barra (con su etiqueta externa, si la lleva): el tramo horizontal
+ * que ocupa el conjunto (`x0`–`x1`, en px) y dónde queda la etiqueta.
+ */
+interface PlacementOption {
+  label: LabelPlacement;
+  labelLeft: number;
+  x0: number;
+  x1: number;
+}
+
+/** Tramo horizontal ya ocupado dentro de una fila. */
+interface LaneSpan {
+  x0: number;
+  x1: number;
+}
+
 /** Una barra ya colocada (en px) dentro de la zona de barras. */
 interface TimelineItem {
   bar: TimelineBar;
@@ -178,6 +195,124 @@ interface TimelineTip {
   top: number;
   width: number;
   above: boolean;
+}
+
+/** true si el tramo `option` cabe en la fila sin pisar (ni quedar pegado a) ningún tramo ya ocupado. */
+function fitsInLane(lane: LaneSpan[], option: PlacementOption): boolean {
+  return lane.every(
+    (span) => option.x1 + LANE_X_GAP <= span.x0 || span.x1 + LANE_X_GAP <= option.x0,
+  );
+}
+
+/**
+ * Reparte las barras en filas. Se colocan por orden de inicio y, para cada una, se busca la primera
+ * fila en la que quepa alguna de sus colocaciones posibles (barra + etiqueta externa).
+ *
+ * `compact` decide qué colocación se prefiere cuando caben varias en la misma fila:
+ * - `false`: la de preferencia clásica (etiqueta a la derecha, luego a la izquierda).
+ * - `true`: la que menos se extiende hacia la derecha, es decir, la etiqueta a la izquierda. Así el
+ *   lado derecho de la fila queda libre para las barras siguientes (que empiezan más tarde) y se
+ *   alternan etiquetas a izquierda y derecha en lugar de bloquear la fila con la primera.
+ */
+function packTimeline(
+  bars: TimelineBar[],
+  dayW: number,
+  canvas: number,
+  compact: boolean,
+): TimelineLayout {
+  // Tramos ocupados de cada fila (el orden de colocación no es monótono en x, así que no basta
+  // con recordar dónde termina el último elemento de la fila).
+  const lanes: LaneSpan[][] = [];
+  const items: TimelineItem[] = [];
+
+  // `bars` ya viene ordenado por fecha de inicio (y por id en caso de empate).
+  for (const bar of bars) {
+    const barLeft = bar.startIdx * dayW + 1;
+    const barWidth = Math.max(4, bar.days * dayW - 2);
+    const barRight = barLeft + barWidth;
+    const textWidth = estimateTextWidth(bar);
+    const insideNeeded = Math.min(textWidth, MAX_INSIDE_TEXT) + INSIDE_PADDING;
+
+    let labelWidth = 0;
+    let artWidth = 0;
+    let options: PlacementOption[];
+
+    if (barWidth >= insideNeeded) {
+      // Portada difuminada solo en el espacio que sobra a la derecha del texto.
+      const spare = barWidth - insideNeeded;
+      artWidth = bar.coverUrl && spare >= MIN_ART_WIDTH ? Math.min(spare, MAX_ART_WIDTH) : 0;
+      options = [{ label: 'inside', labelLeft: 0, x0: barLeft, x1: barRight }];
+    } else {
+      labelWidth = Math.min(textWidth, MAX_OUTSIDE_LABEL);
+      const afterLeft = barRight + LABEL_GAP;
+      const beforeLeft = barLeft - LABEL_GAP - labelWidth;
+
+      const after: PlacementOption = {
+        label: 'after',
+        labelLeft: afterLeft,
+        x0: barLeft,
+        x1: afterLeft + labelWidth,
+      };
+      const before: PlacementOption = {
+        label: 'before',
+        labelLeft: beforeLeft,
+        x0: beforeLeft,
+        x1: barRight,
+      };
+
+      // Un lado solo es válido si la etiqueta cabe dentro de la gráfica. Si no cabe por ninguno,
+      // se usa la derecha (la etiqueta queda recortada por el borde, como siempre).
+      const fitsAfter = afterLeft + labelWidth <= canvas;
+      const fitsBefore = beforeLeft >= 0;
+      if (fitsAfter && fitsBefore) options = [after, before];
+      else if (fitsBefore) options = [before];
+      else options = [after];
+
+      // Barra corta: la portada ocupa toda la barra.
+      artWidth = bar.coverUrl ? barWidth : 0;
+    }
+
+    // Entre las colocaciones válidas de una fila se elige la preferida (ver `compact`).
+    const pick = (candidates: PlacementOption[]): PlacementOption | null => {
+      let best: PlacementOption | null = null;
+      for (const option of candidates) {
+        if (!best || (compact && option.x1 < best.x1)) best = option;
+      }
+      return best;
+    };
+
+    // Primera fila en la que quepa alguna de las colocaciones.
+    let lane = -1;
+    let chosen = pick(options) as PlacementOption;
+    for (let i = 0; i < lanes.length; i++) {
+      const fitting = pick(options.filter((option) => fitsInLane(lanes[i], option)));
+      if (fitting) {
+        lane = i;
+        chosen = fitting;
+        break;
+      }
+    }
+    if (lane === -1) {
+      lane = lanes.length;
+      lanes.push([]);
+    }
+    lanes[lane].push({ x0: chosen.x0, x1: chosen.x1 });
+
+    items.push({
+      bar,
+      x0: chosen.x0,
+      width: chosen.x1 - chosen.x0,
+      top: BODY_PADDING + lane * (BAR_HEIGHT + LANE_GAP),
+      barLeft: barLeft - chosen.x0,
+      barWidth,
+      label: chosen.label,
+      labelLeft: chosen.label === 'inside' ? 0 : chosen.labelLeft - chosen.x0,
+      labelWidth,
+      artWidth,
+    });
+  }
+
+  return { items, lanes: lanes.length };
 }
 
 @Component({
@@ -330,79 +465,21 @@ export class ReadingTimeline {
 
   /**
    * Colocación de las barras en px. Una barra con sitio suficiente lleva el título y el autor
-   * dentro; una barra corta los lleva fuera (a la derecha, o a la izquierda si no cabe antes de
-   * hoy). El reparto en filas reserva también el espacio de esa etiqueta externa.
+   * dentro; una barra corta los lleva fuera: a la derecha o a la izquierda de la barra.
+   *
+   * El reparto en filas reserva también el espacio de esa etiqueta externa. Se calculan dos
+   * repartos (`packTimeline`): el compacto, que prefiere la etiqueta a la izquierda para dejar
+   * libre el lado derecho de la fila a las barras siguientes, y el clásico, con la etiqueta a la
+   * derecha siempre que cabe. Se usa el que necesite menos filas y, a igualdad, el clásico.
    */
   protected readonly layout = computed<TimelineLayout>(() => {
+    const bars = this.model().bars;
     const dayW = this.dayWidth();
     const canvas = this.canvasWidth();
 
-    const placed = this.model().bars.map((bar) => {
-      const barLeft = bar.startIdx * dayW + 1;
-      const barWidth = Math.max(4, bar.days * dayW - 2);
-      const textWidth = estimateTextWidth(bar);
-      const insideNeeded = Math.min(textWidth, MAX_INSIDE_TEXT) + INSIDE_PADDING;
-
-      let label: LabelPlacement = 'inside';
-      let labelLeft = 0;
-      let labelWidth = 0;
-      let artWidth = 0;
-      let x0 = barLeft;
-      let x1 = barLeft + barWidth;
-
-      if (barWidth >= insideNeeded) {
-        // Portada difuminada solo en el espacio que sobra a la derecha del texto.
-        const spare = barWidth - insideNeeded;
-        artWidth = bar.coverUrl && spare >= MIN_ART_WIDTH ? Math.min(spare, MAX_ART_WIDTH) : 0;
-      } else {
-        labelWidth = Math.min(textWidth, MAX_OUTSIDE_LABEL);
-        const afterLeft = barLeft + barWidth + LABEL_GAP;
-        const beforeLeft = barLeft - LABEL_GAP - labelWidth;
-        const fitsAfter = afterLeft + labelWidth <= canvas;
-
-        if (fitsAfter || beforeLeft < 0) {
-          label = 'after';
-          labelLeft = afterLeft;
-          x1 = afterLeft + labelWidth;
-        } else {
-          label = 'before';
-          labelLeft = beforeLeft;
-          x0 = beforeLeft;
-        }
-        // Barra corta: la portada ocupa toda la barra.
-        artWidth = bar.coverUrl ? barWidth : 0;
-      }
-
-      return { bar, barLeft, barWidth, label, labelLeft, labelWidth, artWidth, x0, x1 };
-    });
-
-    // Reparto en filas: cada elemento va a la primera fila cuyo último elemento ya haya terminado.
-    const ordered = [...placed].sort((a, b) => a.x0 - b.x0 || a.bar.id - b.bar.id);
-    const laneEnds: number[] = [];
-    const items: TimelineItem[] = ordered.map((p) => {
-      let lane = laneEnds.findIndex((laneEnd) => laneEnd + LANE_X_GAP <= p.x0);
-      if (lane === -1) {
-        lane = laneEnds.length;
-        laneEnds.push(p.x1);
-      } else {
-        laneEnds[lane] = p.x1;
-      }
-
-      return {
-        bar: p.bar,
-        x0: p.x0,
-        width: p.x1 - p.x0,
-        top: BODY_PADDING + lane * (BAR_HEIGHT + LANE_GAP),
-        barLeft: p.barLeft - p.x0,
-        barWidth: p.barWidth,
-        label: p.label,
-        labelLeft: p.labelLeft - p.x0,
-        labelWidth: p.labelWidth,
-        artWidth: p.artWidth,
-      };
-    });
-
-    return { items, lanes: laneEnds.length };
+    const compact = packTimeline(bars, dayW, canvas, true);
+    const classic = packTimeline(bars, dayW, canvas, false);
+    return compact.lanes < classic.lanes ? compact : classic;
   });
 
   protected readonly bodyHeight = computed(() => {
